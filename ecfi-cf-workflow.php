@@ -27,9 +27,12 @@ require_once ECFI_CF_WORKFLOW_DIR . 'includes/class-ecfi-cfw-database.php';
 require_once ECFI_CF_WORKFLOW_DIR . 'includes/class-ecfi-cfw-activator.php';
 require_once ECFI_CF_WORKFLOW_DIR . 'includes/class-ecfi-cfw-collaborator.php';
 require_once ECFI_CF_WORKFLOW_DIR . 'includes/class-ecfi-cfw-audit-log.php';
+require_once ECFI_CF_WORKFLOW_DIR . 'includes/class-ecfi-cfw-assignment.php';
 require_once ECFI_CF_WORKFLOW_DIR . 'admin/class-ecfi-cfw-admin.php';
 require_once ECFI_CF_WORKFLOW_DIR . 'admin/class-ecfi-cfw-collaborators-page.php';
 require_once ECFI_CF_WORKFLOW_DIR . 'admin/class-ecfi-cfw-collaborators-list-table.php';
+require_once ECFI_CF_WORKFLOW_DIR . 'admin/class-ecfi-cfw-assignment-ajax.php';
+require_once ECFI_CF_WORKFLOW_DIR . 'public/class-ecfi-cfw-public.php';
 
 /**
  * Runs on plugin activation.
@@ -55,5 +58,13 @@ add_action(
 	'plugins_loaded',
 	static function () {
 		new ECFI_CFW_Admin();
+	}
+);
+
+// Instantiate on init so query_vars filter fires before parse_request.
+add_action(
+	'init',
+	static function () {
+		new ECFI_CFW_Public();
 	}
 );

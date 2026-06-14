@@ -20,9 +20,14 @@ class ECFI_CFW_Admin {
 	private string $collaborators_hook = '';
 
 	/**
-	 * Sets up WordPress hooks. Only runs in the admin context.
+	 * Sets up WordPress hooks. AJAX hooks are registered unconditionally;
+	 * menu and asset hooks are admin-only.
 	 */
 	public function __construct() {
+		// Register AJAX hooks before is_admin() guard — admin-ajax.php sets
+		// is_admin()=true, but placing this outside the guard makes intent clear.
+		ECFI_CFW_Assignment_Ajax::register_hooks();
+
 		if ( ! is_admin() ) {
 			return;
 		}
@@ -106,10 +111,15 @@ class ECFI_CFW_Admin {
 			'ecfi-cfw-admin',
 			'ecfiCfwAdmin',
 			array(
-				'editBaseUrl'    => home_url( '/edit/' ),
-				'confirmRevoke'  => __( 'Are you sure you want to revoke this collaborator?', 'ecfi-cf-workflow' ),
-				'confirmRegen'   => __( 'Are you sure? All existing share links for this collaborator will stop working immediately.', 'ecfi-cf-workflow' ),
-				'copiedText'     => __( 'Copied!', 'ecfi-cf-workflow' ),
+				'editBaseUrl'        => home_url( '/' ),
+				'confirmRevoke'      => __( 'Are you sure you want to revoke this collaborator?', 'ecfi-cf-workflow' ),
+				'confirmRegen'       => __( 'Are you sure? All existing share links for this collaborator will stop working immediately.', 'ecfi-cf-workflow' ),
+				'copiedText'         => __( 'Copied!', 'ecfi-cf-workflow' ),
+				'ajaxUrl'            => admin_url( 'admin-ajax.php' ),
+				'assignmentNonce'    => wp_create_nonce( 'ecfi_cfw_assignments' ),
+				'confirmUnassign'    => __( 'Remove this foundation from the collaborator\'s assignments?', 'ecfi-cf-workflow' ),
+				'confirmUnassignAll' => __( 'Remove ALL foundation assignments for this collaborator? This cannot be undone.', 'ecfi-cf-workflow' ),
+				'confirmBulkCountry' => __( 'Assign all foundations from the selected country to this collaborator?', 'ecfi-cf-workflow' ),
 			)
 		);
 	}
