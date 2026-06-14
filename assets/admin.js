@@ -21,7 +21,7 @@
 				var baseUrl = ( ecfiCfwAdmin && ecfiCfwAdmin.editBaseUrl )
 					? ecfiCfwAdmin.editBaseUrl
 					: window.location.origin + '/edit/';
-				var url = baseUrl + '?token=' + encodeURIComponent( token );
+				var url = baseUrl + '?ecfi_token=' + encodeURIComponent( token );
 
 				if ( navigator.clipboard && navigator.clipboard.writeText ) {
 					navigator.clipboard.writeText( url ).then( function () {

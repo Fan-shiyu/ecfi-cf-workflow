@@ -111,7 +111,7 @@ class ECFI_CFW_Admin {
 			'ecfi-cfw-admin',
 			'ecfiCfwAdmin',
 			array(
-				'editBaseUrl'        => home_url( '/edit/' ),
+				'editBaseUrl'        => home_url( '/' ),
 				'confirmRevoke'      => __( 'Are you sure you want to revoke this collaborator?', 'ecfi-cf-workflow' ),
 				'confirmRegen'       => __( 'Are you sure? All existing share links for this collaborator will stop working immediately.', 'ecfi-cf-workflow' ),
 				'copiedText'         => __( 'Copied!', 'ecfi-cf-workflow' ),
