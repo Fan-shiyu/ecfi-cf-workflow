@@ -121,4 +121,14 @@ $val = static function ( string $field ) use ( $collaborator ): string {
 		);
 		?>
 	</form>
+
+	<?php if ( $is_edit ) : ?>
+		<?php include ECFI_CF_WORKFLOW_DIR . 'admin/views/partials/assignments-section.php'; ?>
+	<?php else : ?>
+		<div class="ecfi-cfw-assignments-placeholder">
+			<p class="description">
+				<?php esc_html_e( 'Save the collaborator first to manage foundation assignments.', 'ecfi-cf-workflow' ); ?>
+			</p>
+		</div>
+	<?php endif; ?>
 </div>
