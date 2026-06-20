@@ -228,6 +228,13 @@ $meta_line = implode( ' · ', $meta_parts );
 
 	<main>
 
+		<?php // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( isset( $_GET['ecfi_submitted'] ) && '1' === $_GET['ecfi_submitted'] ) : ?>
+			<div style="background:#d4edda;border:1px solid #c3e6cb;color:#155724;padding:14px 18px;border-radius:4px;margin-bottom:24px;font-size:15px;">
+				<?php esc_html_e( 'Your changes have been submitted and are waiting for review. Thank you!', 'ecfi-cf-workflow' ); ?>
+			</div>
+		<?php endif; ?>
+
 		<?php if ( $count > 0 ) : ?>
 
 			<p class="ecfi-count">
