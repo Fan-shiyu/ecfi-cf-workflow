@@ -20,6 +20,13 @@ class ECFI_CFW_Admin {
 	private string $collaborators_hook = '';
 
 	/**
+	 * Hook suffix returned by add_submenu_page() for the Review Changes screen.
+	 *
+	 * @var string
+	 */
+	private string $review_hook = '';
+
+	/**
 	 * Sets up WordPress hooks. AJAX hooks are registered unconditionally;
 	 * menu and asset hooks are admin-only.
 	 */
@@ -48,9 +55,19 @@ class ECFI_CFW_Admin {
 			'manage_options',
 			'ecfi-cfw',
 			array( $this, 'render_top_level' ),
-			'dashicons-groups',
+			'dashicons-update',
 			30
 		);
+
+		$this->review_hook = add_submenu_page(
+			'ecfi-cfw',
+			__( 'Review Changes', 'ecfi-cf-workflow' ),
+			__( 'Review Changes', 'ecfi-cf-workflow' ),
+			'manage_options',
+			'ecfi-cfw-review',
+			array( $this, 'render_review_page' )
+		);
+		add_action( 'load-' . $this->review_hook, array( $this, 'handle_review_actions' ) );
 
 		$this->collaborators_hook = add_submenu_page(
 			'ecfi-cfw',
@@ -68,8 +85,26 @@ class ECFI_CFW_Admin {
 	 * @return void
 	 */
 	public function render_top_level(): void {
-		wp_redirect( admin_url( 'admin.php?page=ecfi-cfw-collaborators' ) );
+		wp_redirect( admin_url( 'admin.php?page=ecfi-cfw-review' ) );
 		exit;
+	}
+
+	/**
+	 * Instantiates the review page controller and renders it.
+	 *
+	 * @return void
+	 */
+	public function render_review_page(): void {
+		( new ECFI_CFW_Review_Page() )->render();
+	}
+
+	/**
+	 * Handles Review Changes POST actions before the admin header is sent.
+	 *
+	 * @return void
+	 */
+	public function handle_review_actions(): void {
+		( new ECFI_CFW_Review_Page() )->process_actions();
 	}
 
 	/**
@@ -88,7 +123,7 @@ class ECFI_CFW_Admin {
 	 * @return void
 	 */
 	public function enqueue_assets( string $hook ): void {
-		if ( $hook !== $this->collaborators_hook ) {
+		if ( ! in_array( $hook, array( $this->collaborators_hook, $this->review_hook ), true ) ) {
 			return;
 		}
 
@@ -120,6 +155,8 @@ class ECFI_CFW_Admin {
 				'confirmUnassign'    => __( 'Remove this foundation from the collaborator\'s assignments?', 'ecfi-cf-workflow' ),
 				'confirmUnassignAll' => __( 'Remove ALL foundation assignments for this collaborator? This cannot be undone.', 'ecfi-cf-workflow' ),
 				'confirmBulkCountry' => __( 'Assign all foundations from the selected country to this collaborator?', 'ecfi-cf-workflow' ),
+				'confirmApprove'     => __( 'Approve this change and update the foundation?', 'ecfi-cf-workflow' ),
+				'confirmReject'      => __( 'Reject this proposed change?', 'ecfi-cf-workflow' ),
 			)
 		);
 	}
