@@ -1,6 +1,11 @@
 <?php
 /**
- * Public-facing controller: handles tokenised collaborator landing pages.
+ * Public-facing controller: handles tokenised collaborator pages.
+ *
+ * Routes:
+ *   GET  /?ecfi_token=…                        → landing page (Phase 1.7)
+ *   GET  /?ecfi_token=…&ecfi_foundation=…      → edit form    (Phase 1.8)
+ *   POST /?ecfi_token=…&ecfi_foundation=…      → save handler (Phase 1.9, PRG)
  *
  * @package ECFI_CF_Workflow
  */
@@ -9,7 +14,7 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * Intercepts requests carrying an ecfi_token query var and renders the
- * appropriate collaborator landing page or error page.
+ * appropriate page or handles form submission.
  */
 class ECFI_CFW_Public {
 
@@ -22,19 +27,24 @@ class ECFI_CFW_Public {
 	}
 
 	/**
-	 * Registers ecfi_token as a recognised WordPress query variable.
+	 * Registers ecfi_token and ecfi_foundation as recognised WordPress query variables.
 	 *
 	 * @param string[] $vars Existing registered query vars.
 	 * @return string[]
 	 */
 	public function register_query_vars( array $vars ): array {
 		$vars[] = 'ecfi_token';
+		$vars[] = 'ecfi_foundation';
 		return $vars;
 	}
 
+	// -------------------------------------------------------------------------
+	// Main router
+	// -------------------------------------------------------------------------
+
 	/**
-	 * Fires on template_redirect. If ecfi_token is present, validates the token
-	 * and renders either the landing page or the error page, then exits.
+	 * Entry point on template_redirect (priority 1).
+	 * Validates the token, then routes to the correct handler.
 	 *
 	 * @return void
 	 */
@@ -42,7 +52,7 @@ class ECFI_CFW_Public {
 		$raw_token = get_query_var( 'ecfi_token', '' );
 
 		if ( '' === $raw_token ) {
-			return;
+			return; // Not our request — let WordPress proceed normally.
 		}
 
 		// TODO: add rate limiting before production.
@@ -52,9 +62,21 @@ class ECFI_CFW_Public {
 		$collaborator = ECFI_CFW_Collaborator::get_by_token( $token );
 
 		if ( ! $collaborator || 'active' !== $collaborator->status ) {
-			include ECFI_CF_WORKFLOW_DIR . 'public/views/error-page.php';
-			exit;
+			$this->render_error( __( 'Invalid or expired link', 'ecfi-cf-workflow' ) );
 		}
+
+		// POST = form submission (PRG pattern — always redirects, never outputs).
+		if ( 'POST' === $_SERVER['REQUEST_METHOD'] && isset( $_POST['ecfi_nonce'] ) ) {
+			$this->handle_form_submission( $collaborator, $token );
+		}
+
+		$foundation_id = (int) get_query_var( 'ecfi_foundation', 0 );
+
+		if ( $foundation_id > 0 ) {
+			$this->render_edit_form( $collaborator, $token, $foundation_id );
+		}
+
+		// ── Landing page ──────────────────────────────────────────────────────
 
 		global $wpdb;
 
@@ -94,5 +116,219 @@ class ECFI_CFW_Public {
 
 		include ECFI_CF_WORKFLOW_DIR . 'public/views/landing-page.php';
 		exit;
+	}
+
+	// -------------------------------------------------------------------------
+	// Edit form renderer (Phase 1.8)
+	// -------------------------------------------------------------------------
+
+	/**
+	 * Validates foundation access and renders the edit form.
+	 *
+	 * @param object $collaborator Validated collaborator row.
+	 * @param string $token        Sanitized token string.
+	 * @param int    $foundation_id Post ID to edit.
+	 * @return void Never returns — always exits.
+	 */
+	private function render_edit_form( object $collaborator, string $token, int $foundation_id ): void {
+		// Check collaborator is assigned to this foundation.
+		$assigned_ids = ECFI_CFW_Assignment::get_foundation_ids_for_collaborator( (int) $collaborator->id );
+		if ( ! in_array( $foundation_id, $assigned_ids, true ) ) {
+			$this->render_error( __( 'You do not have permission to edit this foundation.', 'ecfi-cf-workflow' ) );
+		}
+
+		// Check post exists and is the right type.
+		$post = get_post( $foundation_id );
+		if ( ! $post || 'community-foundation' !== $post->post_type || 'publish' !== $post->post_status ) {
+			$this->render_error( __( 'This foundation could not be found.', 'ecfi-cf-workflow' ) );
+		}
+
+		$page_message = sanitize_key( $_GET['ecfi_msg'] ?? '' ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+
+		include ECFI_CF_WORKFLOW_DIR . 'public/views/edit-form.php';
+		exit;
+	}
+
+	// -------------------------------------------------------------------------
+	// Form submission handler (Phase 1.9)
+	// -------------------------------------------------------------------------
+
+	/**
+	 * Handles POST form submission. Always redirects (PRG) and exits.
+	 *
+	 * @param object $collaborator Validated collaborator row.
+	 * @param string $token        Sanitized token string.
+	 * @return void Never returns — always exits.
+	 */
+	private function handle_form_submission( object $collaborator, string $token ): void {
+		// Verify nonce.
+		if ( ! wp_verify_nonce( $_POST['ecfi_nonce'] ?? '', 'ecfi_cfw_submit_changes' ) ) {
+			$this->render_error( __( 'Security check failed. Please go back and try again.', 'ecfi-cf-workflow' ) );
+		}
+
+		$foundation_id = (int) ( $_POST['ecfi_foundation'] ?? 0 );
+		if ( $foundation_id <= 0 ) {
+			wp_redirect( home_url( '/?ecfi_token=' . rawurlencode( $token ) ) );
+			exit;
+		}
+
+		// Re-validate assignment.
+		$assigned_ids = ECFI_CFW_Assignment::get_foundation_ids_for_collaborator( (int) $collaborator->id );
+		if ( ! in_array( $foundation_id, $assigned_ids, true ) ) {
+			$this->render_error( __( 'You do not have permission to edit this foundation.', 'ecfi-cf-workflow' ) );
+		}
+
+		// Re-validate post.
+		$post = get_post( $foundation_id );
+		if ( ! $post || 'community-foundation' !== $post->post_type ) {
+			$this->render_error( __( 'This foundation could not be found.', 'ecfi-cf-workflow' ) );
+		}
+
+		$submission_id  = wp_generate_uuid4();
+		$inserted_count = 0;
+
+		foreach ( self::get_editable_fields() as $field ) {
+			$field_name = $field['name'];
+			$field_type = $field['type'];
+
+			// Current (old) value.
+			if ( 'taxonomy' === $field_type ) {
+				$terms     = wp_get_object_terms( $foundation_id, $field_name, array( 'fields' => 'slugs' ) );
+				$old_value = ( ! is_wp_error( $terms ) && ! empty( $terms ) ) ? (string) $terms[0] : '';
+			} else {
+				$old_value = (string) get_field( $field_name, $foundation_id );
+			}
+
+			// Submitted (new) value.
+			$new_value = self::sanitize_field(
+				(string) ( $_POST[ $field_name ] ?? '' ), // phpcs:ignore WordPress.Security.NonceVerification.Missing
+				$field['sanitize']
+			);
+
+			if ( $new_value === $old_value ) {
+				continue; // No change — skip.
+			}
+
+			$row_id = ECFI_CFW_Pending_Changes::insert(
+				array(
+					'collaborator_id' => (int) $collaborator->id,
+					'foundation_id'   => $foundation_id,
+					'submission_id'   => $submission_id,
+					'field_name'      => $field_name,
+					'field_type'      => $field_type,
+					'old_value'       => $old_value,
+					'new_value'       => $new_value,
+					'submitted_at'    => current_time( 'mysql' ),
+				)
+			);
+
+			if ( false !== $row_id ) {
+				$inserted_count++;
+			}
+		}
+
+		// No changes detected.
+		if ( 0 === $inserted_count ) {
+			wp_redirect(
+				home_url( '/' ) . '?ecfi_token=' . rawurlencode( $token )
+				. '&ecfi_foundation=' . $foundation_id . '&ecfi_msg=no_changes'
+			);
+			exit;
+		}
+
+		// Log the submission.
+		global $wpdb;
+		$wpdb->insert(
+			ECFI_CFW_Database::get_table_name( 'audit_log' ),
+			array(
+				'action'      => 'changes.submitted',
+				'actor_type'  => 'collaborator',
+				'actor_id'    => (int) $collaborator->id,
+				'actor_name'  => $collaborator->name,
+				'target_type' => 'foundation',
+				'target_id'   => $foundation_id,
+				'details'     => wp_json_encode(
+					array(
+						'submission_id' => $submission_id,
+						'field_count'   => $inserted_count,
+					)
+				),
+				'occurred_at' => current_time( 'mysql' ),
+			),
+			array( '%s', '%s', '%d', '%s', '%s', '%d', '%s', '%s' )
+		);
+
+		// PRG: redirect to landing page with success flag.
+		wp_redirect( home_url( '/' ) . '?ecfi_token=' . rawurlencode( $token ) . '&ecfi_submitted=1' );
+		exit;
+	}
+
+	// -------------------------------------------------------------------------
+	// Private helpers
+	// -------------------------------------------------------------------------
+
+	/**
+	 * Renders the error page and exits. Never returns.
+	 *
+	 * @param string $error_message Human-readable error shown to the visitor.
+	 * @return void
+	 */
+	private function render_error( string $error_message ): void {
+		include ECFI_CF_WORKFLOW_DIR . 'public/views/error-page.php';
+		exit;
+	}
+
+	/**
+	 * Returns the canonical list of fields collaborators may propose changes for.
+	 *
+	 * @return array<array{name:string,type:string,sanitize:string}>
+	 */
+	private static function get_editable_fields(): array {
+		return array(
+			// Section 1: Basic Information
+			array( 'name' => 'cf_official_name',    'type' => 'acf',      'sanitize' => 'text' ),
+			array( 'name' => 'cf_name_in_english',  'type' => 'acf',      'sanitize' => 'text' ),
+			array( 'name' => 'year_of_foundation',  'type' => 'acf',      'sanitize' => 'year' ),
+			array( 'name' => 'organisation-type',   'type' => 'taxonomy', 'sanitize' => 'key' ),
+			array( 'name' => 'organisation-status', 'type' => 'taxonomy', 'sanitize' => 'key' ),
+			// Section 2: Location
+			array( 'name' => 'cf_street_address',   'type' => 'acf',      'sanitize' => 'text' ),
+			array( 'name' => 'cf_address_extra',    'type' => 'acf',      'sanitize' => 'text' ),
+			array( 'name' => 'cf_postal_code',      'type' => 'acf',      'sanitize' => 'text' ),
+			array( 'name' => 'cf_city',             'type' => 'acf',      'sanitize' => 'text' ),
+			// Section 3: Contact & Web
+			array( 'name' => 'contact_email',       'type' => 'acf',      'sanitize' => 'email' ),
+			array( 'name' => 'cf_website',          'type' => 'acf',      'sanitize' => 'url' ),
+			// Section 4: Social Media
+			array( 'name' => 'cf_facebook',         'type' => 'acf',      'sanitize' => 'url' ),
+			array( 'name' => 'cf_linkedin',         'type' => 'acf',      'sanitize' => 'url' ),
+			array( 'name' => 'cf_x',                'type' => 'acf',      'sanitize' => 'url' ),
+			array( 'name' => 'cf_youtube',          'type' => 'acf',      'sanitize' => 'url' ),
+			array( 'name' => 'cf_instagram',        'type' => 'acf',      'sanitize' => 'url' ),
+			array( 'name' => 'vk',                  'type' => 'acf',      'sanitize' => 'url' ),
+		);
+	}
+
+	/**
+	 * Sanitizes a submitted field value according to its declared type.
+	 *
+	 * @param string $raw  Raw value from $_POST.
+	 * @param string $type One of: text, email, url, key, year.
+	 * @return string Sanitized value.
+	 */
+	private static function sanitize_field( string $raw, string $type ): string {
+		switch ( $type ) {
+			case 'email':
+				return sanitize_email( $raw );
+			case 'url':
+				return esc_url_raw( trim( $raw ) );
+			case 'key':
+				return sanitize_key( $raw );
+			case 'year':
+				$raw = trim( $raw );
+				return '' === $raw ? '' : (string) absint( $raw );
+			default: // 'text'
+				return sanitize_text_field( $raw );
+		}
 	}
 }
