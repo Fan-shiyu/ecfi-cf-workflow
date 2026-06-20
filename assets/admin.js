@@ -4,10 +4,11 @@
 
 	document.addEventListener( 'DOMContentLoaded', function () {
 
-		// Confirm dialogs for destructive row action forms.
-		document.querySelectorAll( '.ecfi-cfw-row-action-form[data-confirm]' ).forEach( function ( form ) {
-			form.addEventListener( 'submit', function ( e ) {
-				var message = form.getAttribute( 'data-confirm' );
+		// Confirm dialogs for row action links (approve / reject).
+		// Row actions are GET links to avoid nested-form issues with the bulk action POST form.
+		document.querySelectorAll( 'a[data-confirm]' ).forEach( function ( link ) {
+			link.addEventListener( 'click', function ( e ) {
+				var message = link.getAttribute( 'data-confirm' );
 				if ( message && ! window.confirm( message ) ) {
 					e.preventDefault();
 				}
