@@ -15,6 +15,22 @@
 			} );
 		} );
 
+		// Audit log expand/collapse — event delegation, one listener on the table.
+		var auditTable = document.getElementById( 'ecfi-cfw-audit-log-table' );
+		if ( auditTable ) {
+			auditTable.addEventListener( 'click', function ( e ) {
+				var btn = e.target.closest( '.ecfi-cfw-toggle-btn' );
+				if ( ! btn ) { return; }
+				var mainRow   = btn.closest( 'tr' );
+				var detailRow = mainRow ? mainRow.nextElementSibling : null;
+				if ( ! detailRow || ! detailRow.classList.contains( 'ecfi-cfw-details-row' ) ) { return; }
+				var nowHidden    = detailRow.hidden;
+				detailRow.hidden = ! nowHidden;
+				btn.innerHTML    = nowHidden ? '&#9660;' : '&#9658;';
+				btn.setAttribute( 'aria-expanded', nowHidden ? 'true' : 'false' );
+			} );
+		}
+
 		// Clipboard copy for "Copy Link" buttons.
 		document.querySelectorAll( '.ecfi-copy-link' ).forEach( function ( btn ) {
 			btn.addEventListener( 'click', function () {
