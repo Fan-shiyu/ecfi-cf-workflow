@@ -286,3 +286,48 @@
 	border-radius: 3px;
 	color: #50575e;
 }
+
+/* ── Audit Log ─────────────────────────────────────────── */
+.ecfi-cfw-filter-bar {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex-wrap: wrap;
+	margin: 12px 0;
+}
+
+.ecfi-cfw-entry-count {
+	color: #646970;
+	margin-bottom: 8px;
+}
+
+.ecfi-cfw-toggle-btn {
+	cursor: pointer;
+	background: none;
+	border: none;
+	color: #0073aa;
+	font-size: 11px;
+	padding: 0 4px;
+	vertical-align: middle;
+	line-height: 1;
+}
+
+.ecfi-cfw-toggle-btn:hover,
+.ecfi-cfw-toggle-btn:focus {
+	color: #005177;
+}
+
+.ecfi-cfw-details-row > td {
+	background: #f6f7f7;
+	padding: 10px 16px;
+}
+
+.ecfi-cfw-json-pre {
+	margin: 0;
+	font-size: 12px;
+	white-space: pre-wrap;
+	word-break: break-all;
+	background: #f6f7f7;
+	border: none;
+	padding: 0;
+}

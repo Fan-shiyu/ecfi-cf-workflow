@@ -27,6 +27,13 @@ class ECFI_CFW_Admin {
 	private string $review_hook = '';
 
 	/**
+	 * Hook suffix returned by add_submenu_page() for the Audit Log screen.
+	 *
+	 * @var string
+	 */
+	private string $audit_log_hook = '';
+
+	/**
 	 * Sets up WordPress hooks. AJAX hooks are registered unconditionally;
 	 * menu and asset hooks are admin-only.
 	 */
@@ -69,6 +76,15 @@ class ECFI_CFW_Admin {
 		);
 		add_action( 'load-' . $this->review_hook, array( $this, 'handle_review_actions' ) );
 
+		$this->audit_log_hook = add_submenu_page(
+			'ecfi-cfw',
+			__( 'Audit Log', 'ecfi-cf-workflow' ),
+			__( 'Audit Log', 'ecfi-cf-workflow' ),
+			'manage_options',
+			'ecfi-cfw-audit-log',
+			array( $this, 'render_audit_log_page' )
+		);
+
 		$this->collaborators_hook = add_submenu_page(
 			'ecfi-cfw',
 			__( 'Collaborators', 'ecfi-cf-workflow' ),
@@ -99,6 +115,15 @@ class ECFI_CFW_Admin {
 	}
 
 	/**
+	 * Instantiates the audit log page controller and renders it.
+	 *
+	 * @return void
+	 */
+	public function render_audit_log_page(): void {
+		( new ECFI_CFW_Audit_Log_Page() )->render();
+	}
+
+	/**
 	 * Handles Review Changes POST actions before the admin header is sent.
 	 *
 	 * @return void
@@ -123,7 +148,7 @@ class ECFI_CFW_Admin {
 	 * @return void
 	 */
 	public function enqueue_assets( string $hook ): void {
-		if ( ! in_array( $hook, array( $this->collaborators_hook, $this->review_hook ), true ) ) {
+		if ( ! in_array( $hook, array( $this->collaborators_hook, $this->review_hook, $this->audit_log_hook ), true ) ) {
 			return;
 		}
 
