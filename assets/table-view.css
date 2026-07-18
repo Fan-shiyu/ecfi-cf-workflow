@@ -1,0 +1,387 @@
+/* ECFI CF Workflow — collaborator table-view styles (public-facing) */
+
+/* ── View toggle controls ────────────────────────────────────────── */
+.ecfi-view-controls {
+	display: flex;
+	align-items: center;
+	gap: 16px;
+	flex-wrap: wrap;
+	margin-bottom: 14px;
+}
+
+.ecfi-view-toggle {
+	display: flex;
+	gap: 0;
+	border: 1px solid #ccc;
+	border-radius: 4px;
+	overflow: hidden;
+}
+
+.ecfi-view-btn {
+	background: #fff;
+	border: none;
+	padding: 6px 14px;
+	font-size: 13px;
+	font-family: inherit;
+	cursor: pointer;
+	color: #555;
+	line-height: 1.4;
+}
+
+.ecfi-view-btn + .ecfi-view-btn {
+	border-left: 1px solid #ccc;
+}
+
+.ecfi-view-btn:hover {
+	background: #f5f5f5;
+	color: #333;
+}
+
+.ecfi-view-btn.active {
+	background: #5B1864;
+	color: #fff;
+}
+
+/* ── Per-page selector ───────────────────────────────────────────── */
+.ecfi-per-page {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	font-size: 13px;
+	color: #555;
+}
+
+.ecfi-per-page-btn {
+	background: #fff;
+	border: 1px solid #ccc;
+	border-radius: 3px;
+	padding: 3px 9px;
+	font-size: 13px;
+	font-family: inherit;
+	cursor: pointer;
+	color: #555;
+}
+
+.ecfi-per-page-btn:hover {
+	background: #f5f5f5;
+}
+
+.ecfi-per-page-btn.active {
+	background: #5B1864;
+	color: #fff;
+	border-color: #5B1864;
+}
+
+/* ── Expand page width when table view is active ─────────────────── */
+body.ecfi-table-active .ecfi-page {
+	max-width: 100%;
+}
+
+/* ── Table wrapper ───────────────────────────────────────────────── */
+.ecfi-table-wrapper {
+	overflow-x: auto;
+	overflow-y: auto;
+	max-height: calc(100vh - 200px);
+	border: 1px solid #e0e0e0;
+	border-radius: 4px;
+	background: #fff;
+}
+
+.ecfi-table {
+	border-collapse: collapse;
+	white-space: nowrap;
+	font-size: 13px;
+	width: 100%;
+	min-width: 1200px;
+}
+
+/* ── Column widths ───────────────────────────────────────────────── */
+.ecfi-col-rownum,
+.ecfi-col-rownum-header {
+	width: 42px;
+	min-width: 42px;
+}
+
+.ecfi-col-name {
+	width: 200px;
+	min-width: 160px;
+}
+
+.ecfi-col-actions {
+	width: 110px;
+	min-width: 110px;
+}
+
+/* ── Sticky frozen columns ───────────────────────────────────────── */
+.ecfi-col-sticky {
+	position: sticky;
+	z-index: 2;
+	background: #fff;
+}
+
+.ecfi-col-rownum {
+	left: 0;
+}
+
+.ecfi-col-name {
+	left: 42px;
+	box-shadow: 3px 0 5px -2px rgba(0, 0, 0, 0.12);
+}
+
+.ecfi-col-sticky-right,
+.ecfi-col-actions {
+	position: sticky;
+	right: 0;
+	z-index: 2;
+	background: #fff;
+	box-shadow: -3px 0 5px -2px rgba(0, 0, 0, 0.12);
+}
+
+/* ── Freeze top two header rows on vertical scroll ───────────────── */
+.ecfi-thead-groups th {
+	position: sticky;
+	top: 0;
+	z-index: 3;
+}
+
+.ecfi-thead-cols th {
+	position: sticky;
+	top: 27px; /* height of the column-group header row */
+	z-index: 3;
+}
+
+/* ── Column group header row ─────────────────────────────────────── */
+.ecfi-thead-groups th.ecfi-th-group {
+	background: #f3edf4;
+	color: #5B1864;
+	font-size: 11px;
+	font-weight: 700;
+	text-transform: uppercase;
+	letter-spacing: 0.06em;
+	padding: 5px 10px;
+	border-bottom: 1px solid #d8cad9;
+	text-align: center;
+}
+
+.ecfi-thead-groups th.ecfi-col-sticky,
+.ecfi-thead-groups th.ecfi-col-sticky-right {
+	background: #f3edf4;
+	z-index: 4; /* corner: sticky top + sticky left/right — must win over both */
+}
+
+/* ── Column header row ───────────────────────────────────────────── */
+.ecfi-thead-cols th.ecfi-th-col {
+	background: #faf7fb;
+	color: #3d3d3d;
+	font-size: 12px;
+	font-weight: 600;
+	padding: 7px 10px;
+	border-bottom: 2px solid #d8cad9;
+	text-align: left;
+}
+
+.ecfi-thead-cols th.ecfi-th-readonly {
+	color: #888;
+}
+
+.ecfi-thead-cols th.ecfi-col-sticky,
+.ecfi-thead-cols th.ecfi-col-sticky-right {
+	background: #faf7fb;
+	z-index: 4; /* corner: sticky top + sticky left/right — must win over both */
+}
+
+/* ── Table body cells ────────────────────────────────────────────── */
+.ecfi-table tbody td {
+	padding: 0;
+	border-bottom: 1px solid #f0f0f0;
+	vertical-align: middle;
+}
+
+.ecfi-table tbody tr:last-child td {
+	border-bottom: none;
+}
+
+/* ── Read-only cells ─────────────────────────────────────────────── */
+td.ecfi-readonly {
+	padding: 6px 10px;
+	color: #888;
+	background: #fafafa;
+	font-size: 13px;
+}
+
+/* Sticky read-only cells need a fresh background so they don't turn grey */
+.ecfi-col-rownum.ecfi-readonly {
+	text-align: center;
+	color: #aaa;
+	font-size: 12px;
+	background: #fafafa;
+}
+
+.ecfi-col-name.ecfi-readonly {
+	font-weight: 600;
+	color: #1a1a1a;
+	background: #fff;
+}
+
+/* ── Editable inputs ─────────────────────────────────────────────── */
+.ecfi-table tbody td input[type="text"],
+.ecfi-table tbody td input[type="email"],
+.ecfi-table tbody td input[type="url"],
+.ecfi-table tbody td select {
+	display: block;
+	width: 100%;
+	min-width: 120px;
+	padding: 6px 10px;
+	font-size: 13px;
+	font-family: inherit;
+	border: none;
+	background: transparent;
+	outline: none;
+	color: #1a1a1a;
+	box-sizing: border-box;
+}
+
+.ecfi-table tbody td:focus-within {
+	box-shadow: inset 0 0 0 2px #5B1864;
+	background: #fdf9ff;
+}
+
+.ecfi-table tbody td select {
+	cursor: pointer;
+	appearance: auto;
+}
+
+/* ── Dirty (unsaved) rows ────────────────────────────────────────── */
+.ecfi-table tbody tr.ecfi-row-dirty td {
+	background-color: #fff8e6;
+}
+
+.ecfi-table tbody tr.ecfi-row-dirty td.ecfi-col-name.ecfi-readonly {
+	background-color: #fff8e6;
+}
+
+.ecfi-table tbody tr.ecfi-row-dirty td.ecfi-col-rownum.ecfi-readonly {
+	background-color: #fff8e6;
+}
+
+/* ── Actions cell (sticky right) ─────────────────────────────────── */
+td.ecfi-col-actions {
+	padding: 6px 10px;
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	align-items: stretch;
+	justify-content: center;
+	min-height: 40px;
+}
+
+.ecfi-submit-btn {
+	display: block;
+	background: #5B1864;
+	color: #fff;
+	border: none;
+	border-radius: 3px;
+	padding: 4px 10px;
+	font-size: 12px;
+	font-family: inherit;
+	cursor: pointer;
+	font-weight: 500;
+	white-space: nowrap;
+	text-align: center;
+}
+
+.ecfi-submit-btn:disabled {
+	background: #ccc;
+	cursor: default;
+}
+
+.ecfi-submit-btn:not(:disabled):hover {
+	background: #481350;
+}
+
+.ecfi-full-form-link {
+	display: block;
+	font-size: 11px;
+	color: #5B1864;
+	text-decoration: none;
+	text-align: center;
+}
+
+.ecfi-full-form-link:hover {
+	text-decoration: underline;
+}
+
+/* ── Loading / no-results row ────────────────────────────────────── */
+.ecfi-loading-row td {
+	padding: 20px;
+	text-align: center;
+	color: #888;
+	font-style: italic;
+}
+
+/* ── Pagination ──────────────────────────────────────────────────── */
+.ecfi-table-pagination {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 8px 0;
+	font-size: 13px;
+	color: #555;
+	flex-wrap: wrap;
+}
+
+.ecfi-pagination-top {
+	margin-bottom: 6px;
+}
+
+.ecfi-pagination-bottom {
+	margin-top: 6px;
+}
+
+.ecfi-page-btn {
+	background: #fff;
+	border: 1px solid #ccc;
+	border-radius: 3px;
+	padding: 4px 12px;
+	font-size: 13px;
+	font-family: inherit;
+	cursor: pointer;
+	color: #333;
+}
+
+.ecfi-page-btn:hover {
+	background: #f5f5f5;
+}
+
+.ecfi-pagination-info {
+	color: #666;
+}
+
+/* ── Status notices ──────────────────────────────────────────────── */
+.ecfi-table-status {
+	margin-bottom: 8px;
+}
+
+.ecfi-notice {
+	padding: 10px 14px;
+	border-radius: 4px;
+	font-size: 14px;
+	margin-bottom: 0;
+}
+
+.ecfi-notice-success {
+	background: #d4edda;
+	border: 1px solid #c3e6cb;
+	color: #155724;
+}
+
+.ecfi-notice-error {
+	background: #f8d7da;
+	border: 1px solid #f5c6cb;
+	color: #721c24;
+}
+
+/* ── Responsive ──────────────────────────────────────────────────── */
+@media (max-width: 600px) {
+	.ecfi-view-controls { gap: 10px; }
+}
