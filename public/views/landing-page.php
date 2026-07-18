@@ -212,6 +212,7 @@ $meta_line = implode( ' · ', $meta_parts );
 			.ecfi-foundation-item { flex-direction: column; align-items: flex-start; gap: 8px; }
 		}
 	</style>
+	<link rel="stylesheet" href="<?php echo esc_url( ECFI_CF_WORKFLOW_URL . 'assets/table-view.css' ); ?>?ver=<?php echo esc_attr( ECFI_CF_WORKFLOW_VERSION ); ?>">
 </head>
 <body>
 <div class="ecfi-page">
@@ -258,29 +259,46 @@ $meta_line = implode( ' · ', $meta_parts );
 				aria-label="Filter foundations"
 			>
 
-			<ul class="ecfi-foundation-list" id="ecfi-foundation-list">
-				<?php foreach ( $assignments as $a ) :
-					$location_parts = array_filter( array( $a['city'] ?? '', $a['country'] ?? '' ) );
-					$location       = implode( ', ', $location_parts );
-					$edit_url       = home_url( '/' ) . '?ecfi_token=' . rawurlencode( $token ) . '&ecfi_foundation=' . absint( $a['foundation_id'] );
-				?>
-					<li
-						class="ecfi-foundation-item"
-						data-name="<?php echo esc_attr( strtolower( $a['title'] ) ); ?>"
-						data-city="<?php echo esc_attr( strtolower( $a['city'] ?? '' ) ); ?>"
-					>
-						<div class="ecfi-foundation-info">
-							<span class="ecfi-foundation-name"><?php echo esc_html( $a['title'] ); ?></span>
-							<?php if ( $location ) : ?>
-								<div class="ecfi-foundation-location"><?php echo esc_html( $location ); ?></div>
-							<?php endif; ?>
-						</div>
-						<a href="<?php echo esc_url( $edit_url ); ?>" class="ecfi-edit-btn">Edit &rarr;</a>
-					</li>
-				<?php endforeach; ?>
-			</ul>
+			<div class="ecfi-view-controls">
+				<div class="ecfi-view-toggle">
+					<button class="ecfi-view-btn" data-view="table">Table</button>
+					<button class="ecfi-view-btn" data-view="card">Card</button>
+				</div>
+				<div class="ecfi-per-page">
+					Show:
+					<button class="ecfi-per-page-btn" data-size="25">25</button>
+					<button class="ecfi-per-page-btn" data-size="50">50</button>
+					<button class="ecfi-per-page-btn" data-size="100">100</button>
+				</div>
+			</div>
 
-			<p class="ecfi-no-match" id="ecfi-no-match" hidden>No foundations match your search.</p>
+			<?php include ECFI_CF_WORKFLOW_DIR . 'public/views/table-view.php'; ?>
+
+			<div id="ecfi-card-view">
+				<ul class="ecfi-foundation-list" id="ecfi-foundation-list">
+					<?php foreach ( $assignments as $a ) :
+						$location_parts = array_filter( array( $a['city'] ?? '', $a['country'] ?? '' ) );
+						$location       = implode( ', ', $location_parts );
+						$edit_url       = home_url( '/' ) . '?ecfi_token=' . rawurlencode( $token ) . '&ecfi_foundation=' . absint( $a['foundation_id'] );
+					?>
+						<li
+							class="ecfi-foundation-item"
+							data-name="<?php echo esc_attr( strtolower( $a['title'] ) ); ?>"
+							data-city="<?php echo esc_attr( strtolower( $a['city'] ?? '' ) ); ?>"
+						>
+							<div class="ecfi-foundation-info">
+								<span class="ecfi-foundation-name"><?php echo esc_html( $a['title'] ); ?></span>
+								<?php if ( $location ) : ?>
+									<div class="ecfi-foundation-location"><?php echo esc_html( $location ); ?></div>
+								<?php endif; ?>
+							</div>
+							<a href="<?php echo esc_url( $edit_url ); ?>" class="ecfi-edit-btn">Edit &rarr;</a>
+						</li>
+					<?php endforeach; ?>
+				</ul>
+
+				<p class="ecfi-no-match" id="ecfi-no-match" hidden>No foundations match your search.</p>
+			</div>
 
 		<?php else : ?>
 
@@ -300,6 +318,7 @@ $meta_line = implode( ' · ', $meta_parts );
 </div>
 
 <?php if ( $count > 0 ) : ?>
+<script src="<?php echo esc_url( ECFI_CF_WORKFLOW_URL . 'assets/table-view.js' ); ?>?ver=<?php echo esc_attr( ECFI_CF_WORKFLOW_VERSION ); ?>"></script>
 <script>
 ( function () {
 	var searchInput = document.getElementById( 'ecfi-search' );

@@ -36,6 +36,7 @@ require_once ECFI_CF_WORKFLOW_DIR . 'admin/class-ecfi-cfw-collaborators-page.php
 require_once ECFI_CF_WORKFLOW_DIR . 'admin/class-ecfi-cfw-collaborators-list-table.php';
 require_once ECFI_CF_WORKFLOW_DIR . 'admin/class-ecfi-cfw-assignment-ajax.php';
 require_once ECFI_CF_WORKFLOW_DIR . 'includes/class-ecfi-cfw-pending-changes.php';
+require_once ECFI_CF_WORKFLOW_DIR . 'public/class-ecfi-cfw-table-controller.php';
 require_once ECFI_CF_WORKFLOW_DIR . 'public/class-ecfi-cfw-public.php';
 
 /**
@@ -69,6 +70,7 @@ add_action(
 add_action(
 	'init',
 	static function () {
+		new ECFI_CFW_Table_Controller();
 		new ECFI_CFW_Public();
 	}
 );

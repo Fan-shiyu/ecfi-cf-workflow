@@ -114,6 +114,12 @@ class ECFI_CFW_Public {
 			}
 		);
 
+		$nonce        = wp_create_nonce( 'ecfi_cfw_table' );
+		$org_types    = get_terms( array( 'taxonomy' => 'organisation-type', 'hide_empty' => false, 'orderby' => 'name' ) );
+		$org_statuses = get_terms( array( 'taxonomy' => 'organisation-status', 'hide_empty' => false, 'orderby' => 'name' ) );
+		if ( is_wp_error( $org_types ) )    $org_types    = array();
+		if ( is_wp_error( $org_statuses ) ) $org_statuses = array();
+
 		include ECFI_CF_WORKFLOW_DIR . 'public/views/landing-page.php';
 		exit;
 	}
