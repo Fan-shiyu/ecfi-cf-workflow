@@ -211,6 +211,20 @@ $meta_line = implode( ' · ', $meta_parts );
 			.ecfi-welcome { font-size: 22px; }
 			.ecfi-foundation-item { flex-direction: column; align-items: flex-start; gap: 8px; }
 		}
+
+		.ecfi-add-foundation-btn {
+			display: inline-block;
+			border: 1px solid #5B1864;
+			color: #5B1864;
+			background: #fff;
+			text-decoration: none;
+			padding: 6px 14px;
+			border-radius: 3px;
+			font-size: 13px;
+			font-weight: 500;
+			margin-bottom: 16px;
+		}
+		.ecfi-add-foundation-btn:hover { background: #f9f4fa; }
 	</style>
 	<link rel="stylesheet" href="<?php echo esc_url( ECFI_CF_WORKFLOW_URL . 'assets/table-view.css' ); ?>?ver=<?php echo esc_attr( ECFI_CF_WORKFLOW_VERSION ); ?>">
 </head>
@@ -235,6 +249,16 @@ $meta_line = implode( ' · ', $meta_parts );
 				<?php esc_html_e( 'Your changes have been submitted and are waiting for review. Thank you!', 'ecfi-cf-workflow' ); ?>
 			</div>
 		<?php endif; ?>
+
+		<?php // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( isset( $_GET['ecfi_new_foundation'] ) && '1' === $_GET['ecfi_new_foundation'] ) : ?>
+			<div style="background:#d4edda;border:1px solid #c3e6cb;color:#155724;padding:14px 18px;border-radius:4px;margin-bottom:24px;font-size:15px;">
+				<?php esc_html_e( 'Your new foundation has been submitted for review. ECFI will add it to the database once approved. You can submit another foundation below.', 'ecfi-cf-workflow' ); ?>
+			</div>
+		<?php endif; ?>
+
+		<a href="<?php echo esc_url( home_url( '/' ) . '?ecfi_token=' . rawurlencode( $token ) . '&ecfi_action=new_foundation' ); ?>"
+		   class="ecfi-add-foundation-btn">+ Add new foundation</a>
 
 		<?php if ( $count > 0 ) : ?>
 
