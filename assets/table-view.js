@@ -225,7 +225,7 @@
 						o.textContent = opt.name;
 						input.appendChild( o );
 					} );
-					input.value = ( row.fields && row.fields[ field.name ] ) || '';
+					input.value = currentVal;
 				} else {
 					input = document.createElement( 'input' );
 					input.type  = field.input || 'text';

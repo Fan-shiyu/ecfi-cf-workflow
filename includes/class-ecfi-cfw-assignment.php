@@ -56,11 +56,54 @@ class ECFI_CFW_Assignment {
 
 		$result = array();
 		foreach ( $rows as $row ) {
-			$enriched            = self::enrich_foundation( (int) $row->foundation_id );
+			$enriched                = self::enrich_foundation( (int) $row->foundation_id );
 			$enriched['id']          = (int) $row->id;
 			$enriched['assigned_at'] = $row->assigned_at;
-			$result[]            = $enriched;
+			$result[]                = $enriched;
 		}
+
+		// Bulk-fetch organisation-type for all foundations in one query.
+		$foundation_ids = array_column( $result, 'foundation_id' );
+		$priority_map   = array();
+		if ( ! empty( $foundation_ids ) && taxonomy_exists( 'organisation-type' ) ) {
+			$terms = wp_get_object_terms(
+				$foundation_ids,
+				'organisation-type',
+				array( 'fields' => 'all_with_object_id' )
+			);
+			if ( ! is_wp_error( $terms ) ) {
+				foreach ( $terms as $term ) {
+					$priority_map[ (int) $term->object_id ] = $term->slug;
+				}
+			}
+		}
+
+		// Attach org_type slug to each row for use by the table view.
+		foreach ( $result as &$foundation ) {
+			$foundation['org_type'] = $priority_map[ $foundation['foundation_id'] ] ?? '';
+		}
+		unset( $foundation );
+
+		// Sort by priority tier, then alphabetically within each tier.
+		$weights = array(
+			'cfso'              => 1,
+			'national-champion' => 1,
+			'regular-cf'        => 2,
+			'initiator-group'   => 3,
+			'other'             => 3,
+		);
+
+		usort(
+			$result,
+			static function ( array $a, array $b ) use ( $weights ): int {
+				$pa = $weights[ $a['org_type'] ] ?? 3;
+				$pb = $weights[ $b['org_type'] ] ?? 3;
+				if ( $pa !== $pb ) {
+					return $pa - $pb;
+				}
+				return strcasecmp( $a['title'], $b['title'] );
+			}
+		);
 
 		return $result;
 	}

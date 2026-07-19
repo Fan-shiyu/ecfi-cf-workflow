@@ -119,12 +119,6 @@ class ECFI_CFW_Public {
 		);
 
 		$assignments = ECFI_CFW_Assignment::get_for_collaborator( (int) $collaborator->id );
-		usort(
-			$assignments,
-			static function ( array $a, array $b ): int {
-				return strcmp( $a['title'], $b['title'] );
-			}
-		);
 
 		$nonce        = wp_create_nonce( 'ecfi_cfw_table' );
 		$org_types    = get_terms( array( 'taxonomy' => 'organisation-type', 'hide_empty' => false, 'orderby' => 'name' ) );

@@ -45,14 +45,8 @@ class ECFI_CFW_Table_Controller {
 		$per_page = in_array( $per_page, array( 25, 50, 100 ), true ) ? $per_page : 50;
 		$search   = sanitize_text_field( wp_unslash( $_POST['search'] ?? '' ) );
 
-		// All assignments, sorted alphabetically by title.
+		// All assignments — already sorted by org-type priority then title.
 		$all = ECFI_CFW_Assignment::get_for_collaborator( (int) $collaborator->id );
-		usort(
-			$all,
-			static function ( array $a, array $b ): int {
-				return strcmp( $a['title'], $b['title'] );
-			}
-		);
 
 		// Search filter.
 		if ( '' !== $search ) {
@@ -303,7 +297,7 @@ class ECFI_CFW_Table_Controller {
 
 		// 3. Taxonomy terms — one wp_get_object_terms() call for all three taxonomies.
 		$taxonomies = array( 'organisation-type', 'organisation-status', $country_tax );
-		$all_terms  = wp_get_object_terms( $foundation_ids, $taxonomies, array( 'fields' => 'all' ) );
+		$all_terms  = wp_get_object_terms( $foundation_ids, $taxonomies, array( 'fields' => 'all_with_object_id' ) );
 		$term_data  = array();
 		if ( ! is_wp_error( $all_terms ) ) {
 			foreach ( $all_terms as $term ) {
