@@ -162,9 +162,49 @@ class ECFI_CFW_Review_Page {
 		$foundation_id = (int) $change->foundation_id;
 
 		if ( 'taxonomy' === $change->field_type ) {
-			$term_slugs = '' === $change->new_value ? array() : array( $change->new_value );
-			$result     = wp_set_object_terms( $foundation_id, $term_slugs, $change->field_name, false );
-			return ! is_wp_error( $result );
+			$foundation_id = (int) $change->foundation_id;
+			$taxonomy      = $change->field_name;
+			$new_value     = trim( $change->new_value );
+
+			// Clear the taxonomy if new value is empty.
+			if ( '' === $new_value ) {
+				$result = wp_set_object_terms( $foundation_id, array(), $taxonomy, false );
+				return ! is_wp_error( $result );
+			}
+
+			// Try to find the term by slug first, then by name as fallback.
+			$term = get_term_by( 'slug', $new_value, $taxonomy );
+			if ( ! $term || is_wp_error( $term ) ) {
+				$term = get_term_by( 'name', $new_value, $taxonomy );
+			}
+
+			if ( $term && ! is_wp_error( $term ) ) {
+				$result = wp_set_object_terms( $foundation_id, (int) $term->term_id, $taxonomy, false );
+				if ( is_wp_error( $result ) ) {
+					error_log( 'ECFI apply_change: wp_set_object_terms failed: ' . $result->get_error_message() );
+					return false;
+				}
+				return true;
+			}
+
+			// Term not found by slug or name — try passing slug directly as last resort.
+			$result = wp_set_object_terms( $foundation_id, array( $new_value ), $taxonomy, false );
+			if ( is_wp_error( $result ) ) {
+				error_log(
+					'ECFI apply_change: direct slug failed: ' . $result->get_error_message() .
+					' | taxonomy=' . $taxonomy . ' | value=' . $new_value
+				);
+				return false;
+			}
+			$saved_terms = wp_get_object_terms( $foundation_id, $taxonomy );
+			if ( ! empty( $saved_terms ) && ! is_wp_error( $saved_terms ) ) {
+				return true;
+			}
+			error_log(
+				'ECFI apply_change: term not found by slug or name | taxonomy=' .
+				$taxonomy . ' | value=' . $new_value
+			);
+			return false;
 		}
 
 		if ( 'post_field' === $change->field_type ) {
