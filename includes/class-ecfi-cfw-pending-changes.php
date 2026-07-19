@@ -190,6 +190,83 @@ class ECFI_CFW_Pending_Changes {
 	}
 
 	/**
+	 * Returns all change history for a foundation, grouped by submission.
+	 *
+	 * Groups are ordered newest-first (DESC submitted_at). Within each group,
+	 * rows are ordered by id ASC (insertion order).
+	 *
+	 * @param int $foundation_id The foundation post ID.
+	 * @return array Array of submission groups, each with keys:
+	 *               submission_id, submitted_at, collaborator_name,
+	 *               reviewed_by_name, reviewed_at, overall_status, changes[].
+	 */
+	public static function get_history_for_foundation( int $foundation_id ): array {
+		global $wpdb;
+
+		$pending      = ECFI_CFW_Database::get_table_name( 'pending_changes' );
+		$collaborator = ECFI_CFW_Database::get_table_name( 'collaborators' );
+
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT pc.*, c.name AS collaborator_name
+				FROM `{$pending}` pc
+				LEFT JOIN `{$collaborator}` c ON c.id = pc.collaborator_id
+				WHERE pc.foundation_id = %d
+				ORDER BY pc.submitted_at DESC, pc.id ASC", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				$foundation_id
+			)
+		) ?: array();
+
+		$groups = array();
+		$order  = array();
+
+		foreach ( $rows as $row ) {
+			$sid = $row->submission_id;
+
+			if ( ! isset( $groups[ $sid ] ) ) {
+				$groups[ $sid ] = array(
+					'submission_id'     => $sid,
+					'submitted_at'      => $row->submitted_at,
+					'collaborator_name' => $row->collaborator_name ?: '',
+					'reviewed_by_name'  => '',
+					'reviewed_at'       => '',
+					'overall_status'    => '',
+					'changes'           => array(),
+				);
+				$order[] = $sid;
+			}
+
+			$groups[ $sid ]['changes'][] = $row;
+
+			// Capture review info from the first reviewed row in this group.
+			if ( empty( $groups[ $sid ]['reviewed_at'] ) && ! empty( $row->reviewed_at ) ) {
+				$groups[ $sid ]['reviewed_at'] = $row->reviewed_at;
+				if ( ! empty( $row->reviewed_by ) ) {
+					$reviewer = get_userdata( (int) $row->reviewed_by );
+					if ( $reviewer ) {
+						$groups[ $sid ]['reviewed_by_name'] = $reviewer->display_name;
+					}
+				}
+			}
+		}
+
+		// Derive overall_status for each group.
+		foreach ( $order as $sid ) {
+			$statuses = array_unique( array_column( $groups[ $sid ]['changes'], 'status' ) );
+
+			if ( in_array( 'pending', $statuses, true ) ) {
+				$groups[ $sid ]['overall_status'] = 'pending';
+			} elseif ( 1 === count( $statuses ) ) {
+				$groups[ $sid ]['overall_status'] = $statuses[0];
+			} else {
+				$groups[ $sid ]['overall_status'] = 'mixed';
+			}
+		}
+
+		return array_values( array_map( fn( $sid ) => $groups[ $sid ], $order ) );
+	}
+
+	/**
 	 * Marks a pending-change row as approved or rejected.
 	 *
 	 * @param int    $id          Pending change ID.

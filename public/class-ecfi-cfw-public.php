@@ -65,9 +65,21 @@ class ECFI_CFW_Public {
 			$this->render_error( __( 'Invalid or expired link', 'ecfi-cf-workflow' ) );
 		}
 
-		// POST = form submission (PRG pattern — always redirects, never outputs).
+		// POST: new foundation proposal.
+		if ( 'POST' === $_SERVER['REQUEST_METHOD']
+			&& isset( $_POST['ecfi_nonce'] )
+			&& 'new_foundation' === ( $_POST['ecfi_action'] ?? '' ) ) {
+			$this->handle_new_foundation_submission( $collaborator, $token );
+		}
+
+		// POST: existing foundation edit.
 		if ( 'POST' === $_SERVER['REQUEST_METHOD'] && isset( $_POST['ecfi_nonce'] ) ) {
 			$this->handle_form_submission( $collaborator, $token );
+		}
+
+		// GET: new foundation form.
+		if ( isset( $_GET['ecfi_action'] ) && 'new_foundation' === sanitize_key( $_GET['ecfi_action'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			$this->render_new_foundation_form( $collaborator, $token );
 		}
 
 		$foundation_id = (int) get_query_var( 'ecfi_foundation', 0 );
@@ -270,6 +282,152 @@ class ECFI_CFW_Public {
 	}
 
 	// -------------------------------------------------------------------------
+	// New foundation form renderer (Phase 1 Item 3)
+	// -------------------------------------------------------------------------
+
+	/**
+	 * Renders the Add New Foundation form.
+	 *
+	 * @param object $collaborator Validated collaborator row.
+	 * @param string $token        Sanitized token string.
+	 * @return void Never returns — always exits.
+	 */
+	private function render_new_foundation_form( object $collaborator, string $token ): void {
+		$country_taxonomy = ECFI_CFW_Assignment::country_taxonomy();
+		$countries        = get_terms( array( 'taxonomy' => $country_taxonomy, 'orderby' => 'name', 'hide_empty' => false ) );
+		$org_types        = get_terms( array( 'taxonomy' => 'organisation-type', 'hide_empty' => false, 'orderby' => 'name' ) );
+		$org_statuses     = get_terms( array( 'taxonomy' => 'organisation-status', 'hide_empty' => false, 'orderby' => 'name' ) );
+		$page_error       = sanitize_key( $_GET['ecfi_error'] ?? '' ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+
+		include ECFI_CF_WORKFLOW_DIR . 'public/views/new-foundation-form.php';
+		exit;
+	}
+
+	// -------------------------------------------------------------------------
+	// New foundation submission handler (Phase 1 Item 3)
+	// -------------------------------------------------------------------------
+
+	/**
+	 * Handles POST submission for a new foundation proposal.
+	 *
+	 * Always redirects (PRG) and exits.
+	 *
+	 * @param object $collaborator Validated collaborator row.
+	 * @param string $token        Sanitized token string.
+	 * @return void Never returns — always exits.
+	 */
+	private function handle_new_foundation_submission( object $collaborator, string $token ): void {
+		if ( ! wp_verify_nonce( $_POST['ecfi_nonce'] ?? '', 'ecfi_cfw_new_foundation' ) ) {
+			$this->render_error( __( 'Security check failed. Please go back and try again.', 'ecfi-cf-workflow' ) );
+		}
+
+		$official_name    = sanitize_text_field( $_POST['cf_official_name'] ?? '' ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$country_taxonomy = ECFI_CFW_Assignment::country_taxonomy();
+		$country_slug     = sanitize_key( $_POST[ $country_taxonomy ] ?? '' ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$org_type_slug    = sanitize_key( $_POST['organisation-type'] ?? '' ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+
+		// Validate required fields.
+		if ( '' === $official_name || '' === $country_slug ) {
+			wp_redirect(
+				home_url( '/' ) . '?ecfi_token=' . rawurlencode( $token )
+				. '&ecfi_action=new_foundation&ecfi_error=missing_required'
+			);
+			exit;
+		}
+
+		// Validate country term exists.
+		if ( ! get_term_by( 'slug', $country_slug, $country_taxonomy ) ) {
+			wp_redirect(
+				home_url( '/' ) . '?ecfi_token=' . rawurlencode( $token )
+				. '&ecfi_action=new_foundation&ecfi_error=missing_required'
+			);
+			exit;
+		}
+
+		// Create draft foundation post.
+		$post_id = wp_insert_post(
+			array(
+				'post_type'   => 'community-foundation',
+				'post_title'  => $official_name,
+				'post_status' => 'draft',
+				'post_author' => 1,
+			)
+		);
+
+		if ( is_wp_error( $post_id ) || 0 === $post_id ) {
+			$this->render_error( __( 'Could not create foundation. Please try again.', 'ecfi-cf-workflow' ) );
+		}
+
+		$submission_id  = wp_generate_uuid4();
+		$inserted_count = 0;
+
+		foreach ( self::get_new_foundation_fields() as $field ) {
+			$field_name = '__country__' === $field['name'] ? $country_taxonomy : $field['name'];
+
+			$raw_value = (string) ( $_POST[ $field_name ] ?? '' ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+			$new_value = self::sanitize_field( $raw_value, $field['sanitize'] );
+
+			if ( '' === $new_value ) {
+				continue;
+			}
+
+			$row_id = ECFI_CFW_Pending_Changes::insert(
+				array(
+					'collaborator_id' => (int) $collaborator->id,
+					'foundation_id'   => $post_id,
+					'submission_id'   => $submission_id,
+					'field_name'      => $field_name,
+					'field_type'      => $field['type'],
+					'old_value'       => '',
+					'new_value'       => $new_value,
+					'submitted_at'    => current_time( 'mysql' ),
+				)
+			);
+
+			if ( false !== $row_id ) {
+				$inserted_count++;
+			}
+		}
+
+		// Audit log (collaborator actor).
+		global $wpdb;
+		$wpdb->insert(
+			ECFI_CFW_Database::get_table_name( 'audit_log' ),
+			array(
+				'action'      => 'foundation.new_proposed',
+				'actor_type'  => 'collaborator',
+				'actor_id'    => (int) $collaborator->id,
+				'actor_name'  => $collaborator->name,
+				'target_type' => 'foundation',
+				'target_id'   => $post_id,
+				'details'     => wp_json_encode(
+					array(
+						'submission_id'   => $submission_id,
+						'foundation_name' => $official_name,
+						'field_count'     => $inserted_count,
+					)
+				),
+				'occurred_at' => current_time( 'mysql' ),
+			),
+			array( '%s', '%s', '%d', '%s', '%s', '%d', '%s', '%s' )
+		);
+
+		// Email notification (only available after feature/email-notifications is merged).
+		if ( class_exists( 'ECFI_CFW_Mailer' ) ) {
+			ECFI_CFW_Mailer::send_submission_notification(
+				(int) $collaborator->id,
+				$post_id,
+				$submission_id,
+				$inserted_count,
+				true
+			);
+		}
+
+		wp_redirect( home_url( '/' ) . '?ecfi_token=' . rawurlencode( $token ) . '&ecfi_new_foundation=1' );
+		exit;
+	}
+
+	// -------------------------------------------------------------------------
 	// Private helpers
 	// -------------------------------------------------------------------------
 
@@ -282,6 +440,37 @@ class ECFI_CFW_Public {
 	private function render_error( string $error_message ): void {
 		include ECFI_CF_WORKFLOW_DIR . 'public/views/error-page.php';
 		exit;
+	}
+
+	/**
+	 * Returns the fields collected when proposing a new foundation.
+	 *
+	 * '__country__' is a sentinel replaced at runtime with country_taxonomy().
+	 *
+	 * @return array<array{name:string,type:string,sanitize:string}>
+	 */
+	private static function get_new_foundation_fields(): array {
+		return array(
+			array( 'name' => 'post_title',          'type' => 'post_field', 'sanitize' => 'text' ),
+			array( 'name' => 'cf_official_name',    'type' => 'acf',        'sanitize' => 'text' ),
+			array( 'name' => '__country__',         'type' => 'taxonomy',   'sanitize' => 'key'  ),
+			array( 'name' => 'organisation-type',   'type' => 'taxonomy',   'sanitize' => 'key'  ),
+			array( 'name' => 'cf_name_in_english',  'type' => 'acf',        'sanitize' => 'text' ),
+			array( 'name' => 'year_of_foundation',  'type' => 'acf',        'sanitize' => 'year' ),
+			array( 'name' => 'organisation-status', 'type' => 'taxonomy',   'sanitize' => 'key'  ),
+			array( 'name' => 'cf_street_address',   'type' => 'acf',        'sanitize' => 'text' ),
+			array( 'name' => 'cf_address_extra',    'type' => 'acf',        'sanitize' => 'text' ),
+			array( 'name' => 'cf_postal_code',      'type' => 'acf',        'sanitize' => 'text' ),
+			array( 'name' => 'cf_city',             'type' => 'acf',        'sanitize' => 'text' ),
+			array( 'name' => 'contact_email',       'type' => 'acf',        'sanitize' => 'email' ),
+			array( 'name' => 'cf_website',          'type' => 'acf',        'sanitize' => 'url'  ),
+			array( 'name' => 'cf_facebook',         'type' => 'acf',        'sanitize' => 'url'  ),
+			array( 'name' => 'cf_linkedin',         'type' => 'acf',        'sanitize' => 'url'  ),
+			array( 'name' => 'cf_x',                'type' => 'acf',        'sanitize' => 'url'  ),
+			array( 'name' => 'cf_youtube',          'type' => 'acf',        'sanitize' => 'url'  ),
+			array( 'name' => 'cf_instagram',        'type' => 'acf',        'sanitize' => 'url'  ),
+			array( 'name' => 'vk',                  'type' => 'acf',        'sanitize' => 'url'  ),
+		);
 	}
 
 	/**

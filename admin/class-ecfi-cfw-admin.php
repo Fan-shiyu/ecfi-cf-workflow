@@ -48,6 +48,7 @@ class ECFI_CFW_Admin {
 
 		add_action( 'admin_menu', array( $this, 'register_menus' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_assets' ) );
+		add_action( 'add_meta_boxes', array( $this, 'register_metaboxes' ) );
 	}
 
 	/**
@@ -142,13 +143,45 @@ class ECFI_CFW_Admin {
 	}
 
 	/**
-	 * Enqueues admin CSS and JS only on the Collaborators screen.
+	 * Registers the Change History metabox on the community-foundation edit screen.
+	 *
+	 * @return void
+	 */
+	public function register_metaboxes(): void {
+		add_meta_box(
+			'ecfi_cfw_change_history',
+			__( 'Change History', 'ecfi-cf-workflow' ),
+			array( $this, 'render_change_history_metabox' ),
+			'community-foundation',
+			'normal',
+			'low'
+		);
+	}
+
+	/**
+	 * Renders the Change History metabox.
+	 *
+	 * @param WP_Post $post The current post.
+	 * @return void
+	 */
+	public function render_change_history_metabox( WP_Post $post ): void {
+		$history = ECFI_CFW_Pending_Changes::get_history_for_foundation( $post->ID );
+		include ECFI_CF_WORKFLOW_DIR . 'admin/views/change-history-metabox.php';
+	}
+
+	/**
+	 * Enqueues admin CSS and JS on the Collaborators screen and CF post edit screens.
 	 *
 	 * @param string $hook Current admin page hook suffix.
 	 * @return void
 	 */
 	public function enqueue_assets( string $hook ): void {
-		if ( ! in_array( $hook, array( $this->collaborators_hook, $this->review_hook, $this->audit_log_hook ), true ) ) {
+		$screen     = get_current_screen();
+		$is_cf_edit = $screen
+			&& in_array( $hook, array( 'post.php', 'post-new.php' ), true )
+			&& 'community-foundation' === ( $screen->post_type ?? '' );
+
+		if ( ! $is_cf_edit && ! in_array( $hook, array( $this->collaborators_hook, $this->review_hook, $this->audit_log_hook ), true ) ) {
 			return;
 		}
 
