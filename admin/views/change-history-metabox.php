@@ -11,6 +11,22 @@
 
 defined( 'ABSPATH' ) || exit;
 
+/**
+ * Converts a taxonomy slug to its human-readable term name.
+ * Falls back to the raw slug if no term is found.
+ *
+ * @param string $slug     Term slug stored in the DB.
+ * @param string $taxonomy Taxonomy slug (same as field_name for taxonomy rows).
+ * @return string
+ */
+function ecfi_cfw_term_display( string $slug, string $taxonomy ): string {
+	if ( '' === $slug ) {
+		return __( '(empty)', 'ecfi-cf-workflow' );
+	}
+	$term = get_term_by( 'slug', $slug, $taxonomy );
+	return ( $term && ! is_wp_error( $term ) ) ? $term->name : $slug;
+}
+
 if ( empty( $history ) ) :
 	?>
 	<p><?php esc_html_e( 'No changes have been submitted for this foundation yet.', 'ecfi-cf-workflow' ); ?></p>
@@ -81,9 +97,14 @@ $field_labels = array(
 			</thead>
 			<tbody>
 				<?php foreach ( $group['changes'] as $change ) :
-					$label     = $field_labels[ $change->field_name ] ?? $change->field_name;
-					$old_value = '' === (string) $change->old_value ? __( '(empty)', 'ecfi-cf-workflow' ) : $change->old_value;
-					$new_value = '' === (string) $change->new_value ? __( '(empty)', 'ecfi-cf-workflow' ) : $change->new_value;
+					$label = $field_labels[ $change->field_name ] ?? $change->field_name;
+					if ( 'taxonomy' === $change->field_type ) {
+						$old_value = ecfi_cfw_term_display( (string) $change->old_value, $change->field_name );
+						$new_value = ecfi_cfw_term_display( (string) $change->new_value, $change->field_name );
+					} else {
+						$old_value = '' === (string) $change->old_value ? __( '(empty)', 'ecfi-cf-workflow' ) : $change->old_value;
+						$new_value = '' === (string) $change->new_value ? __( '(empty)', 'ecfi-cf-workflow' ) : $change->new_value;
+					}
 				?>
 					<tr>
 						<td><?php echo esc_html( $label ); ?></td>

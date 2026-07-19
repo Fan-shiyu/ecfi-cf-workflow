@@ -97,13 +97,18 @@ class ECFI_CFW_Admin {
 	}
 
 	/**
-	 * Redirects the top-level menu click straight to the Collaborators screen.
+	 * Redirects the top-level menu click to the Review Changes screen via JS.
+	 * A PHP redirect cannot be used here because WP has already output the admin
+	 * header by the time menu page callbacks fire.
 	 *
 	 * @return void
 	 */
 	public function render_top_level(): void {
-		wp_redirect( admin_url( 'admin.php?page=ecfi-cfw-review' ) );
-		exit;
+		?>
+		<script type="text/javascript">
+			window.location.href = '<?php echo esc_js( admin_url( 'admin.php?page=ecfi-cfw-review' ) ); ?>';
+		</script>
+		<?php
 	}
 
 	/**
