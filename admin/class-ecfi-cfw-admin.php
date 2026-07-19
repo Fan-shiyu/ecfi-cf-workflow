@@ -94,6 +94,7 @@ class ECFI_CFW_Admin {
 			'ecfi-cfw-collaborators',
 			array( $this, 'render_collaborators_page' )
 		);
+		add_action( 'load-' . $this->collaborators_hook, array( $this, 'handle_collaborators_actions' ) );
 	}
 
 	/**
@@ -136,6 +137,15 @@ class ECFI_CFW_Admin {
 	 */
 	public function handle_review_actions(): void {
 		( new ECFI_CFW_Review_Page() )->process_actions();
+	}
+
+	/**
+	 * Handles Collaborators page POST actions before the admin header is sent.
+	 *
+	 * @return void
+	 */
+	public function handle_collaborators_actions(): void {
+		( new ECFI_CFW_Collaborators_Page() )->handle_early_post();
 	}
 
 	/**

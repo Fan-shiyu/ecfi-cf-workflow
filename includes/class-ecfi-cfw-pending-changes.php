@@ -267,6 +267,54 @@ class ECFI_CFW_Pending_Changes {
 	}
 
 	/**
+	 * Converts a taxonomy slug to its human-readable term name.
+	 * Falls back to the raw slug if no term is found, or empty string if slug is empty.
+	 *
+	 * @param string $slug     Term slug stored in the DB.
+	 * @param string $taxonomy Taxonomy name (same as field_name for taxonomy rows).
+	 * @return string
+	 */
+	public static function get_term_display_name( string $slug, string $taxonomy ): string {
+		if ( '' === $slug ) {
+			return '';
+		}
+		$term = get_term_by( 'slug', $slug, $taxonomy );
+		return ( $term && ! is_wp_error( $term ) ) ? $term->name : $slug;
+	}
+
+	/**
+	 * Converts a field key to a human-readable label.
+	 *
+	 * @param string $field_name ACF key, taxonomy slug, or post field name.
+	 * @return string
+	 */
+	public static function get_field_label( string $field_name ): string {
+		$labels = array(
+			'cf_official_name'    => 'Official Name',
+			'cf_name_in_english'  => 'Name in English',
+			'cf_street_address'   => 'Street Address',
+			'cf_address_extra'    => 'Address (Extra)',
+			'cf_postal_code'      => 'Postal Code',
+			'cf_city'             => 'City',
+			'cf_website'          => 'Website',
+			'cf_facebook'         => 'Facebook',
+			'cf_linkedin'         => 'LinkedIn',
+			'cf_x'                => 'X (Twitter)',
+			'cf_youtube'          => 'YouTube',
+			'cf_instagram'        => 'Instagram',
+			'vk'                  => 'VK',
+			'contact_email'       => 'Contact Email',
+			'year_of_foundation'  => 'Year of Foundation',
+			'organisation-status' => 'Organisation Status',
+			'organisation-type'   => 'Organisation Type',
+			'post_title'          => 'Official Name',
+			'countries'           => 'Country',
+			'europe-countries'    => 'Country',
+		);
+		return $labels[ $field_name ] ?? ucwords( str_replace( array( '-', '_' ), ' ', $field_name ) );
+	}
+
+	/**
 	 * Marks a pending-change row as approved or rejected.
 	 *
 	 * @param int    $id          Pending change ID.

@@ -240,15 +240,19 @@ class ECFI_CFW_Table_Controller {
 			array( '%s', '%s', '%d', '%s', '%s', '%d', '%s', '%s' )
 		);
 
-		// Email notification (only available after feature/email-notifications is merged).
+		// Email notification.
+		error_log( 'ECFI Table: inserted_count=' . $inserted_count . ' class_exists=' . ( class_exists( 'ECFI_CFW_Mailer' ) ? 'yes' : 'no' ) );
 		if ( class_exists( 'ECFI_CFW_Mailer' ) ) {
-			ECFI_CFW_Mailer::send_submission_notification(
+			$mail_result = ECFI_CFW_Mailer::send_submission_notification(
 				(int) $collaborator->id,
 				$foundation_id,
 				$submission_id,
 				$inserted_count,
 				false
 			);
+			error_log( 'ECFI Table: mail_result=' . ( $mail_result ? 'true' : 'false' ) );
+		} else {
+			error_log( 'ECFI Table: Mailer class not found, skipping email' );
 		}
 
 		wp_send_json_success(

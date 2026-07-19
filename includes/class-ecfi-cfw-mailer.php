@@ -29,6 +29,8 @@ class ECFI_CFW_Mailer {
 		int    $field_count,
 		bool   $is_new_foundation = false
 	): bool {
+		error_log( 'ECFI Mailer: called with collaborator_id=' . $collaborator_id . ' foundation_id=' . $foundation_id . ' field_count=' . $field_count );
+
 		$collaborator      = ECFI_CFW_Collaborator::get_by_id( $collaborator_id );
 		$collaborator_name = $collaborator ? $collaborator->name : 'A collaborator';
 		$foundation_title  = get_the_title( $foundation_id ) ?: 'Unknown foundation';
@@ -60,6 +62,7 @@ class ECFI_CFW_Mailer {
 
 		$to      = 'info@communityfoundations.eu';
 		$headers = array( 'Content-Type: text/plain; charset=UTF-8' );
+		error_log( 'ECFI Mailer: calling wp_mail to=' . $to . ' subject=' . $subject );
 		$result  = wp_mail( $to, $subject, $body, $headers );
 
 		// Audit log — use $wpdb->insert() directly; ECFI_CFW_Audit_Log::log() always

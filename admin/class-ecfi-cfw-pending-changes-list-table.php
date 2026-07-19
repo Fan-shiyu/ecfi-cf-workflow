@@ -226,7 +226,7 @@ class ECFI_CFW_Pending_Changes_List_Table extends WP_List_Table {
 	 * @return string
 	 */
 	public function column_old_value( $item ): string {
-		return $this->format_value( (string) $item->old_value );
+		return $this->format_value( (string) $item->old_value, $item );
 	}
 
 	/**
@@ -236,7 +236,7 @@ class ECFI_CFW_Pending_Changes_List_Table extends WP_List_Table {
 	 * @return string
 	 */
 	public function column_new_value( $item ): string {
-		return $this->format_value( (string) $item->new_value );
+		return $this->format_value( (string) $item->new_value, $item );
 	}
 
 	/**
@@ -376,12 +376,17 @@ class ECFI_CFW_Pending_Changes_List_Table extends WP_List_Table {
 	}
 
 	/**
-	 * Formats a stored value for compact table display.
+	 * Formats a stored value for compact table display, resolving taxonomy slugs to names.
 	 *
 	 * @param string $value Raw stored value.
+	 * @param object $item  Row data (used to read field_type and field_name).
 	 * @return string
 	 */
-	private function format_value( string $value ): string {
+	private function format_value( string $value, object $item ): string {
+		if ( 'taxonomy' === ( $item->field_type ?? '' ) ) {
+			$value = ECFI_CFW_Pending_Changes::get_term_display_name( $value, $item->field_name );
+		}
+
 		if ( '' === $value ) {
 			return '<em>' . esc_html__( 'Empty', 'ecfi-cf-workflow' ) . '</em>';
 		}

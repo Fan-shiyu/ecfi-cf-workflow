@@ -11,51 +11,12 @@
 
 defined( 'ABSPATH' ) || exit;
 
-/**
- * Converts a taxonomy slug to its human-readable term name.
- * Falls back to the raw slug if no term is found.
- *
- * @param string $slug     Term slug stored in the DB.
- * @param string $taxonomy Taxonomy slug (same as field_name for taxonomy rows).
- * @return string
- */
-function ecfi_cfw_term_display( string $slug, string $taxonomy ): string {
-	if ( '' === $slug ) {
-		return __( '(empty)', 'ecfi-cf-workflow' );
-	}
-	$term = get_term_by( 'slug', $slug, $taxonomy );
-	return ( $term && ! is_wp_error( $term ) ) ? $term->name : $slug;
-}
-
 if ( empty( $history ) ) :
 	?>
 	<p><?php esc_html_e( 'No changes have been submitted for this foundation yet.', 'ecfi-cf-workflow' ); ?></p>
 	<?php
 	return;
 endif;
-
-$field_labels = array(
-	'cf_official_name'    => 'Official Name',
-	'cf_name_in_english'  => 'Name in English',
-	'cf_street_address'   => 'Street Address',
-	'cf_address_extra'    => 'Address (Extra)',
-	'cf_postal_code'      => 'Postal Code',
-	'cf_city'             => 'City',
-	'cf_website'          => 'Website',
-	'cf_facebook'         => 'Facebook',
-	'cf_linkedin'         => 'LinkedIn',
-	'cf_x'                => 'X (Twitter)',
-	'cf_youtube'          => 'YouTube',
-	'cf_instagram'        => 'Instagram',
-	'vk'                  => 'VK',
-	'contact_email'       => 'Contact Email',
-	'year_of_foundation'  => 'Year of Foundation',
-	'organisation-status' => 'Organisation Status',
-	'organisation-type'   => 'Organisation Type',
-	'post_title'          => 'Official Name (title)',
-	'countries'           => 'Country',
-	'europe-countries'    => 'Country',
-);
 ?>
 <div class="ecfi-cfw-history">
 	<?php foreach ( $history as $group ) :
@@ -97,10 +58,12 @@ $field_labels = array(
 			</thead>
 			<tbody>
 				<?php foreach ( $group['changes'] as $change ) :
-					$label = $field_labels[ $change->field_name ] ?? $change->field_name;
+					$label = ECFI_CFW_Pending_Changes::get_field_label( $change->field_name );
 					if ( 'taxonomy' === $change->field_type ) {
-						$old_value = ecfi_cfw_term_display( (string) $change->old_value, $change->field_name );
-						$new_value = ecfi_cfw_term_display( (string) $change->new_value, $change->field_name );
+						$old_display = ECFI_CFW_Pending_Changes::get_term_display_name( (string) $change->old_value, $change->field_name );
+						$new_display = ECFI_CFW_Pending_Changes::get_term_display_name( (string) $change->new_value, $change->field_name );
+						$old_value   = '' === $old_display ? __( '(empty)', 'ecfi-cf-workflow' ) : $old_display;
+						$new_value   = '' === $new_display ? __( '(empty)', 'ecfi-cf-workflow' ) : $new_display;
 					} else {
 						$old_value = '' === (string) $change->old_value ? __( '(empty)', 'ecfi-cf-workflow' ) : $change->old_value;
 						$new_value = '' === (string) $change->new_value ? __( '(empty)', 'ecfi-cf-workflow' ) : $change->new_value;

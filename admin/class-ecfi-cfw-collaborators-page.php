@@ -14,39 +14,52 @@ defined( 'ABSPATH' ) || exit;
 class ECFI_CFW_Collaborators_Page {
 
 	/**
+	 * Dispatches POST actions before the admin header is sent (called via load- hook).
+	 * Nonce checks happen inside each private handler.
+	 *
+	 * @return void
+	 */
+	public function handle_early_post(): void {
+		if ( 'POST' !== $_SERVER['REQUEST_METHOD'] ) {
+			return;
+		}
+
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+
+		$action = sanitize_key( $_POST['action'] ?? '' );
+
+		switch ( $action ) {
+			case 'save_collaborator':
+				$this->handle_save();
+				break;
+			case 'revoke_collaborator':
+				$this->handle_status_change( 'revoked' );
+				break;
+			case 'reactivate_collaborator':
+				$this->handle_status_change( 'active' );
+				break;
+			case 'regenerate_token':
+				$this->handle_regenerate_token();
+				break;
+			case 'bulk_revoke':
+				$this->handle_bulk_revoke();
+				break;
+		}
+	}
+
+	/**
 	 * Entry point — called directly by the add_submenu_page() callback.
 	 *
-	 * POST requests are dispatched and redirected (PRG) before any output
-	 * is produced. GET requests render the appropriate view.
+	 * POST actions are handled earlier via the load- hook (PRG pattern).
+	 * This method only renders GET views.
 	 *
 	 * @return void
 	 */
 	public function render(): void {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_die( esc_html__( 'You do not have permission to access this page.', 'ecfi-cf-workflow' ) );
-		}
-
-		// Handle POST before any output (PRG pattern).
-		if ( 'POST' === $_SERVER['REQUEST_METHOD'] ) {
-			$action = sanitize_key( $_POST['action'] ?? '' );
-
-			switch ( $action ) {
-				case 'save_collaborator':
-					$this->handle_save();
-					break;
-				case 'revoke_collaborator':
-					$this->handle_status_change( 'revoked' );
-					break;
-				case 'reactivate_collaborator':
-					$this->handle_status_change( 'active' );
-					break;
-				case 'regenerate_token':
-					$this->handle_regenerate_token();
-					break;
-				case 'bulk_revoke':
-					$this->handle_bulk_revoke();
-					break;
-			}
 		}
 
 		// GET dispatch.
