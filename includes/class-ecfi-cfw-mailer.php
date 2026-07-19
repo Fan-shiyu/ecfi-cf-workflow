@@ -40,7 +40,7 @@ class ECFI_CFW_Mailer {
 			: "New data submission for review \xe2\x80\x94 {$foundation_title}";
 
 		$date       = date_i18n( 'j F Y \a\t H:i', current_time( 'timestamp' ) ); // phpcs:ignore WordPress.DateTime.CurrentTimeTimestamp.Requested
-		$review_url = admin_url( 'admin.php?page=ecfi-cfw-review' );
+		$review_url = admin_url( 'admin.php?page=ecfi-cfw' );
 
 		if ( $is_new_foundation ) {
 			$body = "Hello,\n\n"

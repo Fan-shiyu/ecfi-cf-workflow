@@ -62,7 +62,7 @@ class ECFI_CFW_Admin {
 			__( 'CF Workflow', 'ecfi-cf-workflow' ),
 			'manage_options',
 			'ecfi-cfw',
-			array( $this, 'render_top_level' ),
+			'',
 			'dashicons-update',
 			30
 		);
@@ -72,7 +72,7 @@ class ECFI_CFW_Admin {
 			__( 'Review Changes', 'ecfi-cf-workflow' ),
 			__( 'Review Changes', 'ecfi-cf-workflow' ),
 			'manage_options',
-			'ecfi-cfw-review',
+			'ecfi-cfw',
 			array( $this, 'render_review_page' )
 		);
 		add_action( 'load-' . $this->review_hook, array( $this, 'handle_review_actions' ) );
@@ -95,21 +95,6 @@ class ECFI_CFW_Admin {
 			array( $this, 'render_collaborators_page' )
 		);
 		add_action( 'load-' . $this->collaborators_hook, array( $this, 'handle_collaborators_actions' ) );
-	}
-
-	/**
-	 * Redirects the top-level menu click to the Review Changes screen via JS.
-	 * A PHP redirect cannot be used here because WP has already output the admin
-	 * header by the time menu page callbacks fire.
-	 *
-	 * @return void
-	 */
-	public function render_top_level(): void {
-		?>
-		<script type="text/javascript">
-			window.location.href = '<?php echo esc_js( admin_url( 'admin.php?page=ecfi-cfw-review' ) ); ?>';
-		</script>
-		<?php
 	}
 
 	/**

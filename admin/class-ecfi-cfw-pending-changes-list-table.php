@@ -90,7 +90,7 @@ class ECFI_CFW_Pending_Changes_List_Table extends WP_List_Table {
 	 */
 	public function get_views(): array {
 		$current = $this->get_current_status();
-		$base    = admin_url( 'admin.php?page=ecfi-cfw-review' );
+		$base    = admin_url( 'admin.php?page=ecfi-cfw' );
 
 		$labels = array(
 			'pending'  => __( 'Pending', 'ecfi-cf-workflow' ),
@@ -327,7 +327,7 @@ class ECFI_CFW_Pending_Changes_List_Table extends WP_List_Table {
 		$url = wp_nonce_url(
 			add_query_arg(
 				array(
-					'page'      => 'ecfi-cfw-review',
+					'page'      => 'ecfi-cfw',
 					'action'    => $action,
 					'change_id' => $change_id,
 					'status'    => $this->get_current_status(),

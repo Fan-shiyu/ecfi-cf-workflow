@@ -205,7 +205,7 @@ class ECFI_CFW_Review_Page {
 	 */
 	private function redirect_with_result( string $action, int $count ): void {
 		$status = sanitize_key( $_REQUEST['status'] ?? 'pending' );
-		$url    = admin_url( 'admin.php?page=ecfi-cfw-review' );
+		$url    = admin_url( 'admin.php?page=ecfi-cfw' );
 
 		if ( in_array( $status, array( 'approved', 'rejected' ), true ) ) {
 			$url = add_query_arg( 'status', $status, $url );

@@ -39,7 +39,7 @@ $reviewed_count  = absint( $_GET['ecfi_count'] ?? 0 );
 	<?php endif; ?>
 
 	<form method="post">
-		<input type="hidden" name="page" value="ecfi-cfw-review">
+		<input type="hidden" name="page" value="ecfi-cfw">
 		<input type="hidden" name="status" value="<?php echo esc_attr( sanitize_key( $_GET['status'] ?? 'pending' ) ); ?>">
 		<?php
 		$table->views();
