@@ -116,6 +116,10 @@
 
 	function changePerPage( size ) {
 		if ( [ 25, 50, 100 ].indexOf( size ) === -1 ) return;
+		if ( Object.keys( dirtyRows ).length > 0 ) {
+			if ( ! confirm( cfg.strings.unsavedWarning ) ) return;
+			dirtyRows = {};
+		}
 		currentPP   = size;
 		currentPage = 1;
 		localStorage.setItem( 'ecfi_per_page', size );
@@ -170,7 +174,7 @@
 			var emptyTr = document.createElement( 'tr' );
 			emptyTr.className = 'ecfi-loading-row';
 			var emptyTd = document.createElement( 'td' );
-			emptyTd.colSpan = 21;
+			emptyTd.colSpan = 20;
 			emptyTd.textContent = cfg.strings.noResults;
 			emptyTr.appendChild( emptyTd );
 			tableBody.appendChild( emptyTr );
@@ -190,11 +194,13 @@
 				'ecfi-col-sticky ecfi-col-rownum ecfi-readonly'
 			) );
 
-			// Col 1: foundation name (frozen left).
-			tr.appendChild( makeReadonlyTd(
+			// Col 1: foundation name (frozen left — read-only preview).
+			var nameTd = makeReadonlyTd(
 				row.post_title || '',
 				'ecfi-col-sticky ecfi-col-name ecfi-readonly'
-			) );
+			);
+			nameTd.title = "This column is a read-only preview. To edit the name, use the 'Official Name' field in the table.";
+			tr.appendChild( nameTd );
 
 			// Editable / readonly field columns (18 cols).
 			cfg.fields.forEach( function ( field ) {
@@ -238,6 +244,22 @@
 				input.dataset.foundId    = row.foundation_id;
 
 				td.appendChild( input );
+
+				if ( field.input === 'url' ) {
+					var urlLink = document.createElement( 'a' );
+					urlLink.className = 'ecfi-url-open';
+					urlLink.target    = '_blank';
+					urlLink.rel       = 'noopener noreferrer';
+					urlLink.title     = 'Open in new tab';
+					urlLink.textContent = '↗';
+					if ( currentVal ) {
+						urlLink.href   = currentVal;
+					} else {
+						urlLink.hidden = true;
+					}
+					td.appendChild( urlLink );
+				}
+
 				tr.appendChild( td );
 			} );
 
@@ -300,6 +322,20 @@
 			var btn = tr.querySelector( '.ecfi-submit-btn' );
 			if ( btn ) btn.disabled = ! rowDirty;
 		}
+
+		// Keep the URL open-link icon in sync when user edits a URL field.
+		if ( input.type === 'url' ) {
+			var sibling = input.parentElement && input.parentElement.querySelector( '.ecfi-url-open' );
+			if ( sibling ) {
+				if ( newVal ) {
+					sibling.href   = newVal;
+					sibling.hidden = false;
+				} else {
+					sibling.href   = '';
+					sibling.hidden = true;
+				}
+			}
+		}
 	}
 
 	// -------------------------------------------------------------------------
@@ -349,6 +385,8 @@
 				} else {
 					var msg = ( json.data && json.data.message ) || cfg.strings.submitError;
 					if ( msg === 'No changes detected.' ) {
+						delete dirtyRows[ foundId ];
+						tr.classList.remove( 'ecfi-row-dirty' );
 						showSuccess( cfg.strings.noChanges );
 						btn.disabled    = true;
 						btn.textContent = 'Submit';
@@ -413,7 +451,7 @@
 
 	function showLoading() {
 		if ( ! tableBody ) return;
-		tableBody.innerHTML = '<tr class="ecfi-loading-row"><td colspan="21">' +
+		tableBody.innerHTML = '<tr class="ecfi-loading-row"><td colspan="20">' +
 			escHtml( cfg.strings.loading ) + '</td></tr>';
 	}
 

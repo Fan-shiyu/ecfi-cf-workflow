@@ -338,7 +338,6 @@ $org_status_all = get_terms( array( 'taxonomy' => 'organisation-status', 'hide_e
 			<?php $render_field( 'cf_official_name',   __( 'Official Name',        'ecfi-cf-workflow' ), $acf['cf_official_name'] ); ?>
 			<?php $render_field( 'cf_name_in_english', __( 'Name in English',      'ecfi-cf-workflow' ), $acf['cf_name_in_english'] ); ?>
 			<?php $render_field( 'year_of_foundation', __( 'Year of Foundation',   'ecfi-cf-workflow' ), $acf['year_of_foundation'] ); ?>
-			<?php $render_select( 'organisation-type',   __( 'Organisation Type',   'ecfi-cf-workflow' ), $org_type_current,   $org_type_all ); ?>
 			<?php $render_select( 'organisation-status', __( 'Organisation Status', 'ecfi-cf-workflow' ), $org_status_current, $org_status_all ); ?>
 		</section>
 
@@ -354,7 +353,7 @@ $org_status_all = get_terms( array( 'taxonomy' => 'organisation-status', 'hide_e
 		<!-- ── Section 3: Contact & Web ── -->
 		<section class="ecfi-form-section">
 			<h2 class="ecfi-section-heading"><?php esc_html_e( 'Contact & Web', 'ecfi-cf-workflow' ); ?></h2>
-			<?php $render_field( 'contact_email', __( 'Contact Email', 'ecfi-cf-workflow' ), $acf['contact_email'], 'email' ); ?>
+			<?php $render_field( 'contact_email', __( 'Official contact email', 'ecfi-cf-workflow' ), $acf['contact_email'], 'email' ); ?>
 			<?php $render_field( 'cf_website',    __( 'Website',       'ecfi-cf-workflow' ), $acf['cf_website'],    'url' ); ?>
 		</section>
 
@@ -382,6 +381,8 @@ $org_status_all = get_terms( array( 'taxonomy' => 'organisation-status', 'hide_e
 
 	<footer class="ecfi-footer">
 		<a href="https://www.communityfoundations.eu/">communityfoundations.eu</a>
+		&nbsp;&middot;&nbsp;
+		<a href="https://communityfoundations.eu/privacy-policy/">Privacy policy</a>
 	</footer>
 
 </div>

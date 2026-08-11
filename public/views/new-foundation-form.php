@@ -25,7 +25,7 @@ $form_action = esc_url( home_url( '/' ) . '?ecfi_token=' . rawurlencode( $token 
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<meta name="robots" content="noindex, nofollow">
-	<title>ECFI — Add New Foundation</title>
+	<title>ECFI — Add New Community Foundation</title>
 	<style>
 		*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -219,7 +219,7 @@ $form_action = esc_url( home_url( '/' ) . '?ecfi_token=' . rawurlencode( $token 
 		</div>
 	</header>
 
-	<h1 class="ecfi-foundation-heading"><?php esc_html_e( 'Add new foundation', 'ecfi-cf-workflow' ); ?></h1>
+	<h1 class="ecfi-foundation-heading"><?php esc_html_e( 'Add new community foundation', 'ecfi-cf-workflow' ); ?></h1>
 
 	<p class="ecfi-breadcrumb">
 		<a href="<?php echo $back_url; ?>">&larr; Back to your foundations</a>
@@ -342,6 +342,8 @@ $form_action = esc_url( home_url( '/' ) . '?ecfi_token=' . rawurlencode( $token 
 
 	<footer class="ecfi-footer">
 		<a href="https://www.communityfoundations.eu/">communityfoundations.eu</a>
+		&nbsp;&middot;&nbsp;
+		<a href="https://communityfoundations.eu/privacy-policy/">Privacy policy</a>
 	</footer>
 
 </div>

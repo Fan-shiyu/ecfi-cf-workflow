@@ -225,6 +225,19 @@ $meta_line = implode( ' · ', $meta_parts );
 			margin-bottom: 16px;
 		}
 		.ecfi-add-foundation-btn:hover { background: #f9f4fa; }
+
+		.ecfi-welcome-note {
+			font-size: 15px;
+			color: #444;
+			margin: 0 0 14px;
+		}
+
+		.ecfi-data-note {
+			font-size: 13px;
+			color: #666;
+			margin: 14px 0 0;
+			line-height: 1.5;
+		}
 	</style>
 	<link rel="stylesheet" href="<?php echo esc_url( ECFI_CF_WORKFLOW_URL . 'assets/table-view.css' ); ?>?ver=<?php echo esc_attr( ECFI_CF_WORKFLOW_VERSION ); ?>">
 </head>
@@ -258,7 +271,7 @@ $meta_line = implode( ' · ', $meta_parts );
 		<?php endif; ?>
 
 		<a href="<?php echo esc_url( home_url( '/' ) . '?ecfi_token=' . rawurlencode( $token ) . '&ecfi_action=new_foundation' ); ?>"
-		   class="ecfi-add-foundation-btn">+ Add new foundation</a>
+		   class="ecfi-add-foundation-btn">+ Add new community foundation</a>
 
 		<?php if ( $count > 0 ) : ?>
 
@@ -296,6 +309,8 @@ $meta_line = implode( ' · ', $meta_parts );
 				</div>
 			</div>
 
+			<p class="ecfi-welcome-note">Welcome! Please review and update the information for your assigned foundation(s) below. Click into any cell to edit, then submit your changes for review.</p>
+
 			<?php include ECFI_CF_WORKFLOW_DIR . 'public/views/table-view.php'; ?>
 
 			<div id="ecfi-card-view">
@@ -324,6 +339,8 @@ $meta_line = implode( ' · ', $meta_parts );
 				<p class="ecfi-no-match" id="ecfi-no-match" hidden>No foundations match your search.</p>
 			</div>
 
+			<p class="ecfi-data-note">The organisational information submitted through this form will be used to update ECFI's database, Atlas and Directory and may be published on the ECFI website.</p>
+
 		<?php else : ?>
 
 			<div class="ecfi-empty">
@@ -337,6 +354,8 @@ $meta_line = implode( ' · ', $meta_parts );
 
 	<footer class="ecfi-footer">
 		<a href="https://www.communityfoundations.eu/">communityfoundations.eu</a>
+		&nbsp;&middot;&nbsp;
+		<a href="https://communityfoundations.eu/privacy-policy/">Privacy policy</a>
 	</footer>
 
 </div>
