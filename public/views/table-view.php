@@ -16,14 +16,8 @@ defined( 'ABSPATH' ) || exit;
 $country_tax = ECFI_CFW_Assignment::country_taxonomy();
 
 // Build select options for the JS config.
-$org_type_opts   = array();
 $org_status_opts = array();
 
-if ( is_array( $org_types ) ) {
-	foreach ( $org_types as $term ) {
-		$org_type_opts[] = array( 'slug' => $term->slug, 'name' => $term->name );
-	}
-}
 if ( is_array( $org_statuses ) ) {
 	foreach ( $org_statuses as $term ) {
 		$org_status_opts[] = array( 'slug' => $term->slug, 'name' => $term->name );
@@ -33,17 +27,16 @@ if ( is_array( $org_statuses ) ) {
 // Field definitions passed to JS for cell rendering.
 // Order must match the thead column order below.
 $js_fields = array(
-	array( 'name' => 'cf_official_name',    'label' => 'Official Name',    'input' => 'text' ),
-	array( 'name' => 'cf_name_in_english',  'label' => 'Name in English',  'input' => 'text' ),
-	array( 'name' => 'organisation-type',   'label' => 'Org Type',         'input' => 'select', 'options' => $org_type_opts ),
-	array( 'name' => 'organisation-status', 'label' => 'Org Status',       'input' => 'select', 'options' => $org_status_opts ),
-	array( 'name' => 'year_of_foundation',  'label' => 'Year',             'input' => 'text' ),
-	array( 'name' => $country_tax,          'label' => 'Country',          'input' => 'text',   'readonly' => true ),
-	array( 'name' => 'cf_city',             'label' => 'City',             'input' => 'text' ),
-	array( 'name' => 'cf_postal_code',      'label' => 'Postal Code',      'input' => 'text' ),
-	array( 'name' => 'cf_street_address',   'label' => 'Street Address',   'input' => 'text' ),
-	array( 'name' => 'cf_address_extra',    'label' => 'Address Extra',    'input' => 'text' ),
-	array( 'name' => 'contact_email',       'label' => 'Email',            'input' => 'email' ),
+	array( 'name' => 'cf_official_name',    'label' => 'Official Name',          'input' => 'text' ),
+	array( 'name' => 'cf_name_in_english',  'label' => 'Name in English',        'input' => 'text' ),
+	array( 'name' => 'organisation-status', 'label' => 'Org Status',             'input' => 'select', 'options' => $org_status_opts ),
+	array( 'name' => 'year_of_foundation',  'label' => 'Year',                   'input' => 'text' ),
+	array( 'name' => $country_tax,          'label' => 'Country',                'input' => 'text',   'readonly' => true ),
+	array( 'name' => 'cf_city',             'label' => 'City',                   'input' => 'text' ),
+	array( 'name' => 'cf_postal_code',      'label' => 'Postal Code',            'input' => 'text' ),
+	array( 'name' => 'cf_street_address',   'label' => 'Street Address',         'input' => 'text' ),
+	array( 'name' => 'cf_address_extra',    'label' => 'Address Extra',          'input' => 'text' ),
+	array( 'name' => 'contact_email',       'label' => 'Official contact email', 'input' => 'email' ),
 	array( 'name' => 'cf_website',          'label' => 'Website',          'input' => 'url' ),
 	array( 'name' => 'cf_facebook',         'label' => 'Facebook',         'input' => 'url' ),
 	array( 'name' => 'cf_linkedin',         'label' => 'LinkedIn',         'input' => 'url' ),
@@ -59,12 +52,14 @@ $js_fields = array(
 
 	<div class="ecfi-table-pagination ecfi-pagination-top" id="ecfi-pagination-top"></div>
 
+	<p class="ecfi-scroll-hint">&#8674; Scroll right to see all fields</p>
+
 	<div class="ecfi-table-wrapper">
 		<table class="ecfi-table" id="ecfi-data-table">
 			<thead>
 				<tr class="ecfi-thead-groups">
 					<th colspan="2" class="ecfi-col-sticky ecfi-col-sticky-group ecfi-th-group ecfi-col-rownum-header"></th>
-					<th colspan="5" class="ecfi-th-group">Basic Information</th>
+					<th colspan="4" class="ecfi-th-group">Basic Information</th>
 					<th colspan="5" class="ecfi-th-group">Location</th>
 					<th colspan="2" class="ecfi-th-group">Contact &amp; Web</th>
 					<th colspan="6" class="ecfi-th-group">Social Media</th>
@@ -72,10 +67,9 @@ $js_fields = array(
 				</tr>
 				<tr class="ecfi-thead-cols">
 					<th class="ecfi-col-sticky ecfi-col-rownum ecfi-th-col">#</th>
-					<th class="ecfi-col-sticky ecfi-col-name ecfi-th-col">Foundation</th>
+					<th class="ecfi-col-sticky ecfi-col-name ecfi-th-col" title="This column is a read-only preview. To edit the name, use the &#39;Official Name&#39; field in the table.">Foundation</th>
 					<th class="ecfi-th-col">Official Name</th>
 					<th class="ecfi-th-col">Name in English</th>
-					<th class="ecfi-th-col">Org Type</th>
 					<th class="ecfi-th-col">Org Status</th>
 					<th class="ecfi-th-col">Year</th>
 					<th class="ecfi-th-col ecfi-th-readonly">Country</th>
@@ -83,7 +77,7 @@ $js_fields = array(
 					<th class="ecfi-th-col">Postal Code</th>
 					<th class="ecfi-th-col">Street Address</th>
 					<th class="ecfi-th-col">Address Extra</th>
-					<th class="ecfi-th-col">Email</th>
+					<th class="ecfi-th-col">Official contact email</th>
 					<th class="ecfi-th-col">Website</th>
 					<th class="ecfi-th-col">Facebook</th>
 					<th class="ecfi-th-col">LinkedIn</th>

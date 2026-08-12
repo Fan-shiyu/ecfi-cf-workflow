@@ -381,6 +381,26 @@ td.ecfi-col-actions {
 	color: #721c24;
 }
 
+/* ── Scroll hint ─────────────────────────────────────────────────── */
+.ecfi-scroll-hint {
+	font-size: 13px;
+	color: #888;
+	text-align: center;
+	margin: 0 0 6px;
+}
+
+/* ── URL open-in-new-tab icon ────────────────────────────────────── */
+.ecfi-url-open {
+	display: inline-block;
+	margin-left: 4px;
+	font-size: 11px;
+	color: #5B1864;
+	text-decoration: none;
+	vertical-align: middle;
+	opacity: 0.75;
+}
+.ecfi-url-open:hover { opacity: 1; }
+
 /* ── Responsive ──────────────────────────────────────────────────── */
 @media (max-width: 600px) {
 	.ecfi-view-controls { gap: 10px; }
