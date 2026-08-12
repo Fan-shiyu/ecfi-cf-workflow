@@ -217,6 +217,15 @@ class ECFI_CFW_Public {
 				$field['sanitize']
 			);
 
+			// For taxonomy fields, reject slugs that don't exist — prevents new terms being created.
+			if ( 'taxonomy' === $field_type && '' !== $new_value ) {
+				$term = get_term_by( 'slug', $new_value, $field_name );
+				if ( ! $term || is_wp_error( $term ) ) {
+					error_log( 'ECFI: invalid taxonomy slug submitted: ' . $new_value . ' for taxonomy: ' . $field_name );
+					continue;
+				}
+			}
+
 			if ( $new_value === $old_value ) {
 				continue; // No change — skip.
 			}
