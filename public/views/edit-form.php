@@ -250,7 +250,7 @@ $org_status_all = get_terms( array( 'taxonomy' => 'organisation-status', 'hide_e
 		</div>
 	<?php endif; ?>
 
-	<form method="POST" action="<?php echo $form_action; ?>">
+	<form method="POST" action="<?php echo $form_action; ?>" id="ecfi-edit-form">
 		<input type="hidden" name="ecfi_token"      value="<?php echo esc_attr( $token ); ?>">
 		<input type="hidden" name="ecfi_foundation" value="<?php echo absint( $foundation_id ); ?>">
 		<input type="hidden" name="ecfi_nonce"      value="<?php echo esc_attr( wp_create_nonce( 'ecfi_cfw_submit_changes' ) ); ?>">
@@ -386,5 +386,25 @@ $org_status_all = get_terms( array( 'taxonomy' => 'organisation-status', 'hide_e
 	</footer>
 
 </div>
+<script>
+( function () {
+	'use strict';
+
+	// Progressive enhancement: block a second submit (double-click, or a
+	// second Enter press) while the first one is in flight. Runs inside the
+	// 'submit' event so it only fires on a genuine submission attempt — and
+	// by then the browser has already begun serializing the form data, so
+	// this never interferes with the request actually going out.
+	var form = document.getElementById( 'ecfi-edit-form' );
+	if ( ! form ) return;
+
+	form.addEventListener( 'submit', function () {
+		var btn = form.querySelector( '.ecfi-submit-btn' );
+		if ( ! btn || btn.disabled ) return;
+		btn.disabled = true;
+		btn.textContent = 'Submitting…';
+	} );
+}() );
+</script>
 </body>
 </html>
