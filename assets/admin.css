@@ -49,32 +49,6 @@
 	overflow-wrap: anywhere;
 }
 
-/* Row action forms — make submit buttons look like text links */
-.ecfi-cfw-row-action-form {
-	display: inline;
-	margin: 0;
-	padding: 0;
-}
-
-.ecfi-cfw-row-action-form button.button-link {
-	background: none;
-	border: none;
-	padding: 0;
-	margin: 0;
-	color: #0073aa;
-	cursor: pointer;
-	font-size: 13px;
-	text-decoration: none;
-	font-family: inherit;
-	line-height: inherit;
-}
-
-.ecfi-cfw-row-action-form button.button-link:hover,
-.ecfi-cfw-row-action-form button.button-link:focus {
-	color: #0096dd;
-	text-decoration: underline;
-}
-
 /* Copy link button */
 .ecfi-copy-link {
 	background: none;

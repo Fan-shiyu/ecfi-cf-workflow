@@ -188,27 +188,27 @@ class ECFI_CFW_Collaborators_List_Table extends WP_List_Table {
 		// Edit action (GET).
 		$actions['edit'] = sprintf( '<a href="%s">%s</a>', esc_url( $edit_url ), __( 'Edit', 'ecfi-cf-workflow' ) );
 
-		// Revoke / Reactivate action (POST form styled as link).
+		// Revoke / Reactivate action (GET link + nonce).
 		if ( $item->status === 'active' ) {
-			$actions['revoke'] = $this->row_action_form(
+			$actions['revoke'] = $this->row_action_link(
 				$id,
-				'revoke_collaborator',
+				'revoke',
 				'ecfi_cfw_revoked_' . $id,
 				__( 'Revoke', 'ecfi-cf-workflow' ),
 				__( 'Are you sure you want to revoke this collaborator?', 'ecfi-cf-workflow' )
 			);
 		} else {
-			$actions['reactivate'] = $this->row_action_form(
+			$actions['reactivate'] = $this->row_action_link(
 				$id,
-				'reactivate_collaborator',
+				'reactivate',
 				'ecfi_cfw_active_' . $id,
 				__( 'Reactivate', 'ecfi-cf-workflow' ),
 				null
 			);
 		}
 
-		// Regenerate token action (POST form).
-		$actions['regenerate_token'] = $this->row_action_form(
+		// Regenerate token action (GET link + nonce).
+		$actions['regenerate_token'] = $this->row_action_link(
 			$id,
 			'regenerate_token',
 			'ecfi_cfw_regen_' . $id,
@@ -288,35 +288,47 @@ class ECFI_CFW_Collaborators_List_Table extends WP_List_Table {
 	}
 
 	/**
-	 * Renders a mini inline POST form styled as a row action link.
+	 * Renders a GET link (with nonce) styled as a row action.
+	 *
+	 * Using a link avoids nested-form issues, since the list table is already
+	 * inside a POST form for bulk actions and a per-row <form> nested inside
+	 * it would be invalid HTML.
 	 *
 	 * @param int         $collaborator_id Row ID.
-	 * @param string      $action          Value for the hidden `action` field.
+	 * @param string      $action          Value for the `ecfi_row_action` query arg.
 	 * @param string      $nonce_action    Nonce action string.
 	 * @param string      $label           Visible link text.
 	 * @param string|null $confirm         JS confirm message, or null for no confirm.
 	 * @return string
 	 */
-	private function row_action_form(
+	private function row_action_link(
 		int $collaborator_id,
 		string $action,
 		string $nonce_action,
 		string $label,
 		?string $confirm
 	): string {
+		$url = wp_nonce_url(
+			add_query_arg(
+				array(
+					'page'            => 'ecfi-cfw-collaborators',
+					'ecfi_row_action' => $action,
+					'id'              => $collaborator_id,
+				),
+				admin_url( 'admin.php' )
+			),
+			$nonce_action
+		);
+
 		$data_confirm = $confirm
 			? ' data-confirm="' . esc_attr( $confirm ) . '"'
 			: '';
 
-		ob_start();
-		?>
-		<form method="post" class="ecfi-cfw-row-action-form"<?php echo $data_confirm; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>>
-			<input type="hidden" name="action" value="<?php echo esc_attr( $action ); ?>">
-			<input type="hidden" name="collaborator_id" value="<?php echo absint( $collaborator_id ); ?>">
-			<?php wp_nonce_field( $nonce_action, '_wpnonce', false ); ?>
-			<button type="submit" class="button-link"><?php echo esc_html( $label ); ?></button>
-		</form>
-		<?php
-		return ob_get_clean();
+		return sprintf(
+			'<a href="%s"%s>%s</a>',
+			esc_url( $url ),
+			$data_confirm, // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			esc_html( $label )
+		);
 	}
 }

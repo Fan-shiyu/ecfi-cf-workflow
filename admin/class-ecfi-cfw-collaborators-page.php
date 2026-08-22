@@ -38,24 +38,41 @@ class ECFI_CFW_Collaborators_Page {
 			return;
 		}
 
+		// Single-row GET actions (Revoke / Reactivate / Regenerate Token links).
+		// These use a nonce'd GET link rather than a POST form, because the list
+		// table already sits inside a POST form for bulk actions — nesting a
+		// <form> per row inside it is invalid HTML and causes browsers to
+		// mis-associate fields between the two forms.
+		$row_action = sanitize_key( $_GET['ecfi_row_action'] ?? '' );
+		$row_id     = absint( $_GET['id'] ?? 0 );
+
+		if ( $row_action && $row_id > 0 ) {
+			switch ( $row_action ) {
+				case 'revoke':
+					$this->handle_status_change( 'revoked', $row_id );
+					break;
+				case 'reactivate':
+					$this->handle_status_change( 'active', $row_id );
+					break;
+				case 'regenerate_token':
+					$this->handle_regenerate_token( $row_id );
+					break;
+			}
+			return;
+		}
+
 		if ( 'POST' !== $_SERVER['REQUEST_METHOD'] ) {
 			return;
 		}
 
 		$action = sanitize_key( $_POST['action'] ?? '' );
+		if ( '-1' === $action || '' === $action ) {
+			$action = sanitize_key( $_POST['action2'] ?? '' );
+		}
 
 		switch ( $action ) {
 			case 'save_collaborator':
 				$this->handle_save();
-				break;
-			case 'revoke_collaborator':
-				$this->handle_status_change( 'revoked' );
-				break;
-			case 'reactivate_collaborator':
-				$this->handle_status_change( 'active' );
-				break;
-			case 'regenerate_token':
-				$this->handle_regenerate_token();
 				break;
 			case 'bulk_revoke':
 				$this->handle_bulk_revoke();
@@ -107,11 +124,11 @@ class ECFI_CFW_Collaborators_Page {
 	private function handle_save(): void {
 		check_admin_referer( 'ecfi_cfw_collaborator_form' );
 
-		$id   = absint( $_POST['collaborator_id'] ?? 0 );
-		$name  = sanitize_text_field( $_POST['name'] ?? '' );
-		$email = sanitize_email( $_POST['email'] ?? '' );
+		$id        = absint( $_POST['collaborator_id'] ?? 0 );
+		$name      = sanitize_text_field( $_POST['name'] ?? '' );
+		$email_raw = trim( (string) ( $_POST['email'] ?? '' ) );
 
-		if ( '' === $name || '' === $email ) {
+		if ( '' === $name || '' === $email_raw ) {
 			wp_redirect(
 				add_query_arg(
 					'ecfi_error',
@@ -122,7 +139,10 @@ class ECFI_CFW_Collaborators_Page {
 			exit;
 		}
 
-		if ( ! is_email( $email ) ) {
+		// Check format on the raw input — sanitize_email() reduces anything
+		// without an '@' to '', which would otherwise make an invalid address
+		// look like a blank one and report the wrong error.
+		if ( ! is_email( $email_raw ) ) {
 			wp_redirect(
 				add_query_arg(
 					'ecfi_error',
@@ -132,6 +152,8 @@ class ECFI_CFW_Collaborators_Page {
 			);
 			exit;
 		}
+
+		$email = sanitize_email( $email_raw );
 
 		$data = array(
 			'name'              => $name,
@@ -160,10 +182,10 @@ class ECFI_CFW_Collaborators_Page {
 	 * Handles revoke and reactivate row actions.
 	 *
 	 * @param string $status 'revoked' or 'active'.
+	 * @param int    $id     Collaborator ID.
 	 * @return void
 	 */
-	private function handle_status_change( string $status ): void {
-		$id = absint( $_POST['collaborator_id'] ?? 0 );
+	private function handle_status_change( string $status, int $id ): void {
 		check_admin_referer( "ecfi_cfw_{$status}_{$id}" );
 
 		ECFI_CFW_Collaborator::set_status( $id, $status );
@@ -178,10 +200,10 @@ class ECFI_CFW_Collaborators_Page {
 	/**
 	 * Handles token regeneration row action.
 	 *
+	 * @param int $id Collaborator ID.
 	 * @return void
 	 */
-	private function handle_regenerate_token(): void {
-		$id = absint( $_POST['collaborator_id'] ?? 0 );
+	private function handle_regenerate_token( int $id ): void {
 		check_admin_referer( "ecfi_cfw_regen_{$id}" );
 
 		ECFI_CFW_Collaborator::regenerate_token( $id );
