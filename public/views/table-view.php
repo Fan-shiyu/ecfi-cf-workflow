@@ -52,7 +52,10 @@ $js_fields = array(
 
 	<div class="ecfi-table-pagination ecfi-pagination-top" id="ecfi-pagination-top"></div>
 
-	<p class="ecfi-scroll-hint">&#8674; Scroll right to see all fields</p>
+	<div class="ecfi-table-toolbar">
+		<p class="ecfi-scroll-hint">&#8674; Scroll right to see all fields</p>
+		<button id="ecfi-submit-all-btn" class="ecfi-submit-all-btn" disabled>Submit all changes</button>
+	</div>
 
 	<div class="ecfi-table-wrapper">
 		<table class="ecfi-table" id="ecfi-data-table">
@@ -109,12 +112,17 @@ window.ecfiTable = <?php echo wp_json_encode( array(
 	'countryTax'     => $country_tax,
 	'fields'         => $js_fields,
 	'strings'        => array(
-		'loading'        => 'Loading…',
-		'noResults'      => 'No foundations found.',
-		'submitSuccess'  => 'Changes submitted for review.',
-		'submitError'    => 'An error occurred. Please try again.',
-		'noChanges'      => 'No changes detected.',
-		'unsavedWarning' => 'You have unsaved changes. Leave without submitting?',
+		'loading'             => 'Loading…',
+		'noResults'           => 'No foundations found.',
+		'submitSuccess'       => 'Changes submitted for review.',
+		'submitError'         => 'An error occurred. Please try again.',
+		'noChanges'           => 'No changes detected.',
+		'unsavedWarning'      => 'You have unsaved changes. Leave without submitting?',
+		'submitAllLabel'      => 'Submit all changes',
+		'submitAllConfirm'    => 'Submit changes for %d foundation(s)?',
+		'submittingProgress'  => 'Submitting %current% of %total%…',
+		'bulkErrorGeneric'    => 'Something went wrong saving your changes. Please try again.',
+		'bulkNotifyFailed'    => 'Changes were saved, but the summary notification email may not have been sent.',
 	),
 ) ); ?>;
 </script>

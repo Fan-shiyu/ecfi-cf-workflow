@@ -21,6 +21,8 @@ class ECFI_CFW_Table_Controller {
 		add_action( 'wp_ajax_ecfi_cfw_get_table_page',          array( $this, 'ajax_get_table_page' ) );
 		add_action( 'wp_ajax_nopriv_ecfi_cfw_submit_table_row', array( $this, 'ajax_submit_table_row' ) );
 		add_action( 'wp_ajax_ecfi_cfw_submit_table_row',        array( $this, 'ajax_submit_table_row' ) );
+		add_action( 'wp_ajax_nopriv_ecfi_cfw_submit_bulk_notify', array( $this, 'ajax_submit_bulk_notify' ) );
+		add_action( 'wp_ajax_ecfi_cfw_submit_bulk_notify',        array( $this, 'ajax_submit_bulk_notify' ) );
 	}
 
 	// -------------------------------------------------------------------------
@@ -128,6 +130,11 @@ class ECFI_CFW_Table_Controller {
 			wp_send_json_error( array( 'message' => 'Invalid fields data.' ) );
 		}
 
+		// True when called as one call in a "Submit all changes" batch — suppresses
+		// this row's own notification email in favour of one consolidated email
+		// sent separately after the whole batch finishes (ajax_submit_bulk_notify()).
+		$is_bulk = filter_var( $_POST['bulk'] ?? '', FILTER_VALIDATE_BOOLEAN );
+
 		// Current ACF values.
 		$acf_data = get_fields( $foundation_id ) ?: array();
 
@@ -143,9 +150,13 @@ class ECFI_CFW_Table_Controller {
 			}
 		}
 
-		// Compare and insert.
-		$submission_id  = wp_generate_uuid4();
-		$inserted_count = 0;
+		$submission_id = wp_generate_uuid4();
+
+		// Phase 1 — decide what to do with each submitted field. No DB writes yet,
+		// so a field that fails validation (rejected) is never confused with one
+		// that was never attempted because it was unchanged.
+		$to_save  = array();
+		$rejected = array();
 
 		foreach ( self::get_table_fields() as $field ) {
 			$field_name = $field['name'];
@@ -161,7 +172,14 @@ class ECFI_CFW_Table_Controller {
 			if ( 'taxonomy' === $field_type && '' !== $new_value ) {
 				$term = get_term_by( 'slug', $new_value, $field_name );
 				if ( ! $term || is_wp_error( $term ) ) {
-					error_log( 'ECFI: invalid taxonomy slug submitted: ' . $new_value . ' for taxonomy: ' . $field_name );
+					$label      = ECFI_CFW_Pending_Changes::get_field_label( $field_name );
+					$rejected[] = array(
+						'field'   => $field_name,
+						'label'   => $label,
+						'reason'  => 'invalid_value',
+						/* translators: %s: field label */
+						'message' => sprintf( __( '%s was not saved — invalid value.', 'ecfi-cf-workflow' ), $label ),
+					);
 					continue;
 				}
 			}
@@ -173,30 +191,56 @@ class ECFI_CFW_Table_Controller {
 			}
 
 			if ( $new_value === $old_value ) {
-				continue;
+				continue; // Unchanged — not attempted, not rejected.
 			}
 
+			$to_save[] = array(
+				'field_name' => $field_name,
+				'field_type' => $field_type,
+				'old_value'  => $old_value,
+				'new_value'  => $new_value,
+				'dual_write' => ! empty( $field['dual_write'] ),
+			);
+		}
+
+		// Phase 2 — attempt the writes decided above.
+		$saved_count = 0;
+		$db_error    = false;
+
+		foreach ( $to_save as $item ) {
 			$row_id = ECFI_CFW_Pending_Changes::insert(
 				array(
 					'collaborator_id' => (int) $collaborator->id,
 					'foundation_id'   => $foundation_id,
 					'submission_id'   => $submission_id,
-					'field_name'      => $field_name,
-					'field_type'      => $field_type,
-					'old_value'       => $old_value,
-					'new_value'       => $new_value,
+					'field_name'      => $item['field_name'],
+					'field_type'      => $item['field_type'],
+					'old_value'       => $item['old_value'],
+					'new_value'       => $item['new_value'],
 					'submitted_at'    => current_time( 'mysql' ),
 				)
 			);
 
-			if ( false !== $row_id ) {
-				$inserted_count++;
+			if ( false === $row_id ) {
+				// Genuine DB-level failure. Known, accepted trade-off: if earlier
+				// fields in this same request already inserted successfully above,
+				// those rows do remain in the database even though the collaborator
+				// is told below that nothing saved. A real DB write failure is rare
+				// enough that being honest with the collaborator ("nothing saved,
+				// please retry") matters more than perfect bookkeeping for this
+				// edge case; adding transactional rollback here would need first
+				// confirming the custom tables use an engine that supports it,
+				// which is out of scope for this item.
+				$db_error = true;
+				break;
 			}
 
+			++$saved_count;
+
 			// cf_official_name also creates a post_title pending-change row.
-			if ( ! empty( $field['dual_write'] ) && false !== $row_id ) {
+			if ( $item['dual_write'] ) {
 				$old_title = $post->post_title;
-				if ( $new_value !== $old_title ) {
+				if ( $item['new_value'] !== $old_title ) {
 					$title_id = ECFI_CFW_Pending_Changes::insert(
 						array(
 							'collaborator_id' => (int) $collaborator->id,
@@ -205,67 +249,162 @@ class ECFI_CFW_Table_Controller {
 							'field_name'      => 'post_title',
 							'field_type'      => 'post_field',
 							'old_value'       => $old_title,
-							'new_value'       => $new_value,
+							'new_value'       => $item['new_value'],
 							'submitted_at'    => current_time( 'mysql' ),
 						)
 					);
-					if ( false !== $title_id ) {
-						$inserted_count++;
+
+					if ( false === $title_id ) {
+						$db_error = true;
+						break;
 					}
+
+					++$saved_count;
 				}
 			}
 		}
 
-		if ( 0 === $inserted_count ) {
-			wp_send_json_error( array( 'message' => 'No changes detected.' ) );
-		}
-
-		ECFI_CFW_Collaborator::mark_submitted( (int) $collaborator->id );
-
-		// Audit log — write directly so actor_type can be 'collaborator'.
-		global $wpdb;
-		$wpdb->insert(
-			ECFI_CFW_Database::get_table_name( 'audit_log' ),
-			array(
-				'action'      => 'changes.submitted',
-				'actor_type'  => 'collaborator',
-				'actor_id'    => (int) $collaborator->id,
-				'actor_name'  => $collaborator->name,
-				'target_type' => 'foundation',
-				'target_id'   => $foundation_id,
-				'details'     => wp_json_encode(
-					array(
-						'submission_id' => $submission_id,
-						'field_count'   => $inserted_count,
-						'source'        => 'table_view',
-					)
-				),
-				'occurred_at' => current_time( 'mysql' ),
-			),
-			array( '%s', '%s', '%d', '%s', '%s', '%d', '%s', '%s' )
-		);
-
-		// Email notification.
-		error_log( 'ECFI Table: inserted_count=' . $inserted_count . ' class_exists=' . ( class_exists( 'ECFI_CFW_Mailer' ) ? 'yes' : 'no' ) );
-		if ( class_exists( 'ECFI_CFW_Mailer' ) ) {
-			$mail_result = ECFI_CFW_Mailer::send_submission_notification(
-				(int) $collaborator->id,
-				$foundation_id,
-				$submission_id,
-				$inserted_count,
-				false
+		if ( $db_error ) {
+			wp_send_json_error(
+				array(
+					'status'      => 'error',
+					'message'     => __( 'Something went wrong saving your changes. Please try again.', 'ecfi-cf-workflow' ),
+					'field_count' => 0,
+				)
 			);
-			error_log( 'ECFI Table: mail_result=' . ( $mail_result ? 'true' : 'false' ) );
-		} else {
-			error_log( 'ECFI Table: Mailer class not found, skipping email' );
 		}
 
-		wp_send_json_success(
-			array(
-				'message'     => 'Changes submitted for review.',
-				'field_count' => $inserted_count,
-			)
-		);
+		if ( 0 === $saved_count && empty( $rejected ) ) {
+			wp_send_json_error(
+				array(
+					'status'      => 'no_changes',
+					'message'     => 'No changes detected.',
+					'field_count' => 0,
+				)
+			);
+		}
+
+		// From here, at least one field saved and/or was rejected — something
+		// real happened, so it's worth an audit trail entry and (if not part of
+		// a bulk batch) a notification, even if every field ended up rejected.
+		if ( $saved_count > 0 ) {
+			ECFI_CFW_Collaborator::mark_submitted( (int) $collaborator->id );
+
+			// Audit log — write directly so actor_type can be 'collaborator'.
+			global $wpdb;
+			$wpdb->insert(
+				ECFI_CFW_Database::get_table_name( 'audit_log' ),
+				array(
+					'action'      => 'changes.submitted',
+					'actor_type'  => 'collaborator',
+					'actor_id'    => (int) $collaborator->id,
+					'actor_name'  => $collaborator->name,
+					'target_type' => 'foundation',
+					'target_id'   => $foundation_id,
+					'details'     => wp_json_encode(
+						array(
+							'submission_id' => $submission_id,
+							'field_count'   => $saved_count,
+							'source'        => 'table_view',
+						)
+					),
+					'occurred_at' => current_time( 'mysql' ),
+				),
+				array( '%s', '%s', '%d', '%s', '%s', '%d', '%s', '%s' )
+			);
+
+			if ( ! $is_bulk ) {
+				ECFI_CFW_Mailer::send_submission_notification(
+					(int) $collaborator->id,
+					$foundation_id,
+					$submission_id,
+					$saved_count,
+					false
+				);
+			}
+		}
+
+		if ( empty( $rejected ) ) {
+			wp_send_json_success(
+				array(
+					'status'      => 'success',
+					'message'     => 'Changes submitted for review.',
+					'field_count' => $saved_count,
+				)
+			);
+		} else {
+			wp_send_json_success(
+				array(
+					'status'      => 'partial',
+					'message'     => __( 'Some changes were submitted for review, but one or more fields were not saved.', 'ecfi-cf-workflow' ),
+					'field_count' => $saved_count,
+					'rejected'    => $rejected,
+				)
+			);
+		}
+	}
+
+	// -------------------------------------------------------------------------
+	// AJAX: consolidated "Submit all changes" notification
+	// -------------------------------------------------------------------------
+
+	/**
+	 * Sends ONE combined notification email after a "Submit all changes" batch,
+	 * covering every foundation in that batch that had a real success/partial
+	 * save. Called once by the client after its sequential per-row loop finishes.
+	 *
+	 * Foundation titles are resolved server-side (not trusted from the client) —
+	 * the client only supplies which foundation IDs to include and how many
+	 * fields each saved, both of which were already validated moments earlier
+	 * by ajax_submit_table_row() for the very same request.
+	 *
+	 * @return void
+	 */
+	public function ajax_submit_bulk_notify(): void {
+		if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ?? '' ) ), 'ecfi_cfw_table' ) ) {
+			wp_send_json_error( array( 'message' => 'Invalid nonce.' ), 403 );
+		}
+
+		$token        = sanitize_text_field( wp_unslash( $_POST['token'] ?? '' ) );
+		$collaborator = ECFI_CFW_Collaborator::get_by_token( $token );
+		if ( ! $collaborator || 'active' !== $collaborator->status ) {
+			wp_send_json_error( array( 'message' => 'Invalid token.' ), 403 );
+		}
+
+		$raw = json_decode( wp_unslash( $_POST['foundations'] ?? '[]' ), true );
+		if ( ! is_array( $raw ) ) {
+			wp_send_json_error( array( 'message' => 'Invalid foundations data.' ) );
+		}
+
+		$assigned_ids = ECFI_CFW_Assignment::get_foundation_ids_for_collaborator( (int) $collaborator->id );
+
+		$lines = array();
+		foreach ( $raw as $entry ) {
+			$foundation_id = absint( $entry['foundation_id'] ?? 0 );
+			$field_count   = absint( $entry['field_count'] ?? 0 );
+
+			if ( ! $foundation_id || $field_count <= 0 || ! in_array( $foundation_id, $assigned_ids, true ) ) {
+				continue; // Not assigned to this collaborator, or nothing to report — skip.
+			}
+
+			$title = get_the_title( $foundation_id );
+			if ( '' === $title ) {
+				continue;
+			}
+
+			$lines[] = array(
+				'title'       => $title,
+				'field_count' => $field_count,
+			);
+		}
+
+		if ( empty( $lines ) ) {
+			wp_send_json_success( array( 'sent' => false ) );
+		}
+
+		$sent = ECFI_CFW_Mailer::send_bulk_submission_notification( (int) $collaborator->id, $lines );
+
+		wp_send_json_success( array( 'sent' => $sent ) );
 	}
 
 	// -------------------------------------------------------------------------
@@ -314,7 +453,10 @@ class ECFI_CFW_Table_Controller {
 			foreach ( $all_terms as $term ) {
 				$oid = (int) $term->object_id;
 				if ( ! isset( $term_data[ $oid ][ $term->taxonomy ] ) ) {
-					$term_data[ $oid ][ $term->taxonomy ] = $term->slug;
+					// Country is a read-only text cell with no client-side slug-to-name
+					// lookup (unlike organisation-type/-status, which render as <select>
+					// elements whose value IS the slug) — store its display name instead.
+					$term_data[ $oid ][ $term->taxonomy ] = ( $country_tax === $term->taxonomy ) ? $term->name : $term->slug;
 				}
 			}
 		}

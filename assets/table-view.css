@@ -381,12 +381,68 @@ td.ecfi-col-actions {
 	color: #721c24;
 }
 
+.ecfi-notice-warning {
+	background: #fff3cd;
+	border: 1px solid #ffeeba;
+	color: #856404;
+}
+
+.ecfi-notice-progress {
+	background: #e2e3e5;
+	border: 1px solid #d6d8db;
+	color: #383d41;
+}
+
 /* ── Scroll hint ─────────────────────────────────────────────────── */
 .ecfi-scroll-hint {
 	font-size: 13px;
 	color: #888;
 	text-align: center;
 	margin: 0 0 6px;
+}
+
+/* ── Table toolbar (scroll hint + Submit All button) ─────────────── */
+.ecfi-table-toolbar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	margin: 0 0 6px;
+}
+
+.ecfi-table-toolbar .ecfi-scroll-hint {
+	margin: 0;
+	text-align: left;
+	flex: 1;
+}
+
+.ecfi-submit-all-btn {
+	background: #5B1864;
+	color: #fff;
+	border: none;
+	border-radius: 4px;
+	padding: 8px 16px;
+	font-size: 13px;
+	font-family: inherit;
+	font-weight: 600;
+	cursor: pointer;
+	white-space: nowrap;
+}
+
+.ecfi-submit-all-btn:disabled {
+	background: #ccc;
+	cursor: default;
+}
+
+.ecfi-submit-all-btn:not(:disabled):hover {
+	background: #481350;
+}
+
+/* ── Bulk submit summary list ─────────────────────────────────────── */
+.ecfi-bulk-summary-list {
+	margin: 8px 0 0;
+	padding-left: 20px;
+	font-size: 13px;
 }
 
 /* ── URL open-in-new-tab icon ────────────────────────────────────── */
