@@ -57,6 +57,9 @@ class ECFI_CFW_Collaborators_Page {
 				case 'regenerate_token':
 					$this->handle_regenerate_token( $row_id );
 					break;
+				case 'send_email':
+					$this->handle_send_email( $row_id );
+					break;
 			}
 			return;
 		}
@@ -79,6 +82,9 @@ class ECFI_CFW_Collaborators_Page {
 				break;
 			case 'export_mail_merge':
 				$this->handle_bulk_export();
+				break;
+			case 'send_invite_email':
+				$this->handle_bulk_send_email();
 				break;
 		}
 	}
@@ -214,6 +220,30 @@ class ECFI_CFW_Collaborators_Page {
 	}
 
 	/**
+	 * Handles the "Send Email" row action — sends the invitation email
+	 * immediately via wp_mail() and records invited_at only on success.
+	 *
+	 * @param int $id Collaborator ID.
+	 * @return void
+	 */
+	private function handle_send_email( int $id ): void {
+		check_admin_referer( "ecfi_cfw_send_email_{$id}" );
+
+		$collaborator = ECFI_CFW_Collaborator::get_by_id( $id );
+
+		if ( ! $collaborator || ! ECFI_CFW_Invitation_Email::send( $collaborator ) ) {
+			wp_redirect( add_query_arg( 'ecfi_invite', 'failed', $this->list_url() ) );
+			exit;
+		}
+
+		ECFI_CFW_Collaborator::mark_invited( $id );
+		ECFI_CFW_Audit_Log::log( 'collaborator.invited', array(), $id );
+
+		wp_redirect( add_query_arg( 'ecfi_invite', 'sent', $this->list_url() ) );
+		exit;
+	}
+
+	/**
 	 * Handles bulk revoke action from the list table.
 	 *
 	 * @return void
@@ -253,6 +283,68 @@ class ECFI_CFW_Collaborators_Page {
 
 		$result = ECFI_CFW_Export::generate( $ids );
 		$this->redirect_with_download( $result );
+	}
+
+	/**
+	 * Handles the "Send invitation email" bulk action. Sends sequentially,
+	 * continuing past individual failures rather than aborting the batch.
+	 * Revoked collaborators in the selection are skipped entirely (neither
+	 * sent nor counted as failed) since their token link is already dead.
+	 *
+	 * @return void
+	 */
+	private function handle_bulk_send_email(): void {
+		check_admin_referer( 'bulk-collaborators' );
+
+		$ids = array_filter( array_map( 'absint', (array) ( $_POST['collaborator_ids'] ?? array() ) ) );
+
+		if ( empty( $ids ) ) {
+			wp_redirect( add_query_arg( 'ecfi_error', 'no_selection_invite', $this->list_url() ) );
+			exit;
+		}
+
+		$sent         = 0;
+		$failed       = 0;
+		$failed_names = array();
+
+		foreach ( $ids as $id ) {
+			$collaborator = ECFI_CFW_Collaborator::get_by_id( $id );
+
+			if ( ! $collaborator || 'active' !== $collaborator->status ) {
+				continue; // Skipped — not counted as sent or failed.
+			}
+
+			if ( ECFI_CFW_Invitation_Email::send( $collaborator ) ) {
+				ECFI_CFW_Collaborator::mark_invited( $id );
+				ECFI_CFW_Audit_Log::log( 'collaborator.invited', array(), $id );
+				++$sent;
+			} else {
+				++$failed;
+				$failed_names[] = $collaborator->name;
+			}
+		}
+
+		$key = wp_generate_password( 16, false );
+		set_transient(
+			'ecfi_bulksend_' . $key,
+			array(
+				'sent'         => $sent,
+				'failed'       => $failed,
+				'failed_names' => $failed_names,
+			),
+			120
+		);
+
+		wp_redirect(
+			add_query_arg(
+				array(
+					'ecfi_bulksend' => $key,
+					'_wpnonce'      => wp_create_nonce( 'ecfi_bulksend_notice' ),
+				),
+				$this->list_url()
+			)
+		);
+		exit;
 	}
 
 	// -------------------------------------------------------------------------
@@ -366,6 +458,22 @@ class ECFI_CFW_Collaborators_Page {
 					'ecfi_stream_' . $dl_key
 				),
 			);
+		}
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+
+		$bulk_send_notice = null;
+
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended
+		if (
+			isset( $_GET['ecfi_bulksend'], $_GET['_wpnonce'] ) &&
+			wp_verify_nonce( sanitize_key( $_GET['_wpnonce'] ), 'ecfi_bulksend_notice' )
+		) {
+			$bulksend_key     = sanitize_key( $_GET['ecfi_bulksend'] );
+			$stored           = get_transient( 'ecfi_bulksend_' . $bulksend_key );
+			delete_transient( 'ecfi_bulksend_' . $bulksend_key );
+			if ( is_array( $stored ) ) {
+				$bulk_send_notice = $stored;
+			}
 		}
 		// phpcs:enable WordPress.Security.NonceVerification.Recommended
 

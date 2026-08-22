@@ -220,6 +220,8 @@ class ECFI_CFW_Table_Controller {
 			wp_send_json_error( array( 'message' => 'No changes detected.' ) );
 		}
 
+		ECFI_CFW_Collaborator::mark_submitted( (int) $collaborator->id );
+
 		// Audit log — write directly so actor_type can be 'collaborator'.
 		global $wpdb;
 		$wpdb->insert(

@@ -29,6 +29,7 @@ require_once ECFI_CF_WORKFLOW_DIR . 'includes/class-ecfi-cfw-activator.php';
 require_once ECFI_CF_WORKFLOW_DIR . 'includes/class-ecfi-cfw-collaborator.php';
 require_once ECFI_CF_WORKFLOW_DIR . 'includes/class-ecfi-cfw-audit-log.php';
 require_once ECFI_CF_WORKFLOW_DIR . 'includes/class-ecfi-cfw-mailer.php';
+require_once ECFI_CF_WORKFLOW_DIR . 'includes/class-ecfi-cfw-invitation-email.php';
 require_once ECFI_CF_WORKFLOW_DIR . 'includes/class-ecfi-cfw-assignment.php';
 require_once ECFI_CF_WORKFLOW_DIR . 'admin/class-ecfi-cfw-admin.php';
 require_once ECFI_CF_WORKFLOW_DIR . 'admin/class-ecfi-cfw-review-page.php';
@@ -65,6 +66,7 @@ register_deactivation_hook( __FILE__, 'ecfi_cf_workflow_deactivate' );
 add_action(
 	'plugins_loaded',
 	static function () {
+		ECFI_CFW_Database::maybe_upgrade();
 		new ECFI_CFW_Admin();
 	}
 );

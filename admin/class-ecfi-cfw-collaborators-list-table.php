@@ -49,6 +49,8 @@ class ECFI_CFW_Collaborators_List_Table extends WP_List_Table {
 			'status'            => __( 'Status', 'ecfi-cf-workflow' ),
 			'created_at'        => __( 'Created', 'ecfi-cf-workflow' ),
 			'last_used_at'      => __( 'Last Used', 'ecfi-cf-workflow' ),
+			'invited_at'        => __( 'Date Last Invited', 'ecfi-cf-workflow' ),
+			'last_submitted_at' => __( 'Date Last Submitted', 'ecfi-cf-workflow' ),
 		);
 	}
 
@@ -78,6 +80,7 @@ class ECFI_CFW_Collaborators_List_Table extends WP_List_Table {
 		return array(
 			'bulk_revoke'        => __( 'Revoke', 'ecfi-cf-workflow' ),
 			'export_mail_merge'  => __( 'Export for mail merge', 'ecfi-cf-workflow' ),
+			'send_invite_email'  => __( 'Send invitation email', 'ecfi-cf-workflow' ),
 		);
 	}
 
@@ -162,8 +165,10 @@ class ECFI_CFW_Collaborators_List_Table extends WP_List_Table {
 	 */
 	public function column_cb( $item ): string {
 		return sprintf(
-			'<input type="checkbox" name="collaborator_ids[]" value="%d" />',
-			absint( $item->id )
+			'<input type="checkbox" name="collaborator_ids[]" value="%d" data-name="%s" data-status="%s" />',
+			absint( $item->id ),
+			esc_attr( $item->name ),
+			esc_attr( $item->status )
 		);
 	}
 
@@ -216,6 +221,33 @@ class ECFI_CFW_Collaborators_List_Table extends WP_List_Table {
 			__( 'Are you sure? All existing share links for this collaborator will stop working immediately.', 'ecfi-cf-workflow' )
 		);
 
+		// Draft Email / Send Email — only for active collaborators, since a
+		// revoked collaborator's token link is already rejected on their end
+		// (maybe_handle_token() requires status === 'active'), so inviting them
+		// would just produce a dead link.
+		if ( $item->status === 'active' ) {
+			// Draft Email (mailto: link, no server round-trip, never records invited_at).
+			$actions['draft_email'] = sprintf(
+				'<a href="%s">%s</a>',
+				esc_url( ECFI_CFW_Invitation_Email::mailto_url( $item ) ),
+				esc_html__( 'Draft Email', 'ecfi-cf-workflow' )
+			);
+
+			// Send Email (GET link + nonce, same pattern as Revoke/Regenerate Token).
+			$actions['send_email'] = $this->row_action_link(
+				$id,
+				'send_email',
+				'ecfi_cfw_send_email_' . $id,
+				__( 'Send Email', 'ecfi-cf-workflow' ),
+				sprintf(
+					/* translators: 1: collaborator name, 2: collaborator email */
+					__( 'Send invitation email to %1$s at %2$s?', 'ecfi-cf-workflow' ),
+					$item->name,
+					$item->email
+				)
+			);
+		}
+
 		// Copy link (JS only).
 		$actions['copy_link'] = sprintf(
 			'<button type="button" class="button-link ecfi-copy-link" data-token="%s">%s</button>',
@@ -266,6 +298,32 @@ class ECFI_CFW_Collaborators_List_Table extends WP_List_Table {
 			return '<em>' . esc_html__( 'Never', 'ecfi-cf-workflow' ) . '</em>';
 		}
 		return esc_html( wp_date( get_option( 'date_format' ), strtotime( $item->last_used_at ) ) );
+	}
+
+	/**
+	 * Date last invited column.
+	 *
+	 * @param object $item Row data.
+	 * @return string
+	 */
+	public function column_invited_at( $item ): string {
+		if ( empty( $item->invited_at ) ) {
+			return '<em>' . esc_html__( 'Never', 'ecfi-cf-workflow' ) . '</em>';
+		}
+		return esc_html( wp_date( get_option( 'date_format' ), strtotime( $item->invited_at ) ) );
+	}
+
+	/**
+	 * Date last submitted column.
+	 *
+	 * @param object $item Row data.
+	 * @return string
+	 */
+	public function column_last_submitted_at( $item ): string {
+		if ( empty( $item->last_submitted_at ) ) {
+			return '<em>' . esc_html__( 'Never', 'ecfi-cf-workflow' ) . '</em>';
+		}
+		return esc_html( wp_date( get_option( 'date_format' ), strtotime( $item->last_submitted_at ) ) );
 	}
 
 	/**

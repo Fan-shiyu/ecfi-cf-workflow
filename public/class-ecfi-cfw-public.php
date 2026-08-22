@@ -257,6 +257,8 @@ class ECFI_CFW_Public {
 			exit;
 		}
 
+		ECFI_CFW_Collaborator::mark_submitted( (int) $collaborator->id );
+
 		// Log the submission.
 		global $wpdb;
 		$wpdb->insert(
@@ -391,6 +393,8 @@ class ECFI_CFW_Public {
 				$inserted_count++;
 			}
 		}
+
+		ECFI_CFW_Collaborator::mark_submitted( (int) $collaborator->id );
 
 		// Audit log (collaborator actor).
 		global $wpdb;

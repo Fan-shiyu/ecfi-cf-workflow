@@ -215,6 +215,8 @@ class ECFI_CFW_Admin {
 				'confirmBulkCountry' => __( 'Assign all foundations from the selected country to this collaborator?', 'ecfi-cf-workflow' ),
 				'confirmApprove'     => __( 'Approve this change and update the foundation?', 'ecfi-cf-workflow' ),
 				'confirmReject'      => __( 'Reject this proposed change?', 'ecfi-cf-workflow' ),
+				/* translators: %d is replaced client-side with the number of collaborators. */
+				'confirmBulkSendEmail' => __( 'Send invitation email to %d collaborator(s)?', 'ecfi-cf-workflow' ),
 			)
 		);
 	}

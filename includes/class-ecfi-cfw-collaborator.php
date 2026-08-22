@@ -203,6 +203,46 @@ class ECFI_CFW_Collaborator {
 	}
 
 	/**
+	 * Records that an invitation email was just sent to a collaborator.
+	 *
+	 * @param int $id Row ID.
+	 * @return bool
+	 */
+	public static function mark_invited( int $id ): bool {
+		global $wpdb;
+
+		$table = ECFI_CFW_Database::get_table_name( 'collaborators' );
+
+		return $wpdb->update(
+			$table,
+			array( 'invited_at' => current_time( 'mysql' ) ),
+			array( 'id' => $id ),
+			array( '%s' ),
+			array( '%d' )
+		) !== false;
+	}
+
+	/**
+	 * Records that a collaborator just successfully submitted proposed changes.
+	 *
+	 * @param int $id Row ID.
+	 * @return bool
+	 */
+	public static function mark_submitted( int $id ): bool {
+		global $wpdb;
+
+		$table = ECFI_CFW_Database::get_table_name( 'collaborators' );
+
+		return $wpdb->update(
+			$table,
+			array( 'last_submitted_at' => current_time( 'mysql' ) ),
+			array( 'id' => $id ),
+			array( '%s' ),
+			array( '%d' )
+		) !== false;
+	}
+
+	/**
 	 * Generates a new token for a collaborator, invalidating the old one.
 	 *
 	 * @param int $id Row ID.

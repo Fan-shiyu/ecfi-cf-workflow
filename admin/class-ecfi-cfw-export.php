@@ -36,7 +36,7 @@ class ECFI_CFW_Export {
 		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT id, name, email, token FROM `{$table}` WHERE id IN ({$placeholder}) ORDER BY name ASC",
+				"SELECT id, name, email, token, invited_at, last_submitted_at FROM `{$table}` WHERE id IN ({$placeholder}) ORDER BY name ASC",
 				...$collaborator_ids
 			)
 		) ?: array();
@@ -68,8 +68,12 @@ class ECFI_CFW_Export {
 
 			$token_link  = home_url( '/' ) . '?ecfi_token=' . $row->token;
 			$org         = $foundation_map[ (int) $row->id ] ?? '';
+			$date_format = get_option( 'date_format' );
 
-			$data_rows[] = array( $row->name, $org, $row->email, $token_link, '', '' );
+			$invited_at        = $row->invited_at ? wp_date( $date_format, strtotime( $row->invited_at ) ) : '';
+			$last_submitted_at = $row->last_submitted_at ? wp_date( $date_format, strtotime( $row->last_submitted_at ) ) : '';
+
+			$data_rows[] = array( $row->name, $org, $row->email, $token_link, $invited_at, $last_submitted_at );
 			++$exported;
 		}
 

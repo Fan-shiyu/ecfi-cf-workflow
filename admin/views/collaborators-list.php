@@ -6,6 +6,7 @@
  *   $table          ECFI_CFW_Collaborators_List_Table — already had prepare_items() called.
  *   $export_all_url string — nonce-signed URL for "Export all for mail merge".
  *   $export_notice  array|null — {exported, skipped, dl_url} when a download is ready.
+ *   $bulk_send_notice array|null — {sent, failed, failed_names} after a bulk invitation send.
  *
  * @package ECFI_CF_Workflow
  */
@@ -40,6 +41,55 @@ defined( 'ABSPATH' ) || exit;
 	<?php if ( isset( $_GET['ecfi_error'] ) && 'no_selection' === $_GET['ecfi_error'] ) : ?>
 		<div class="notice notice-warning is-dismissible">
 			<p><?php esc_html_e( 'Please select at least one collaborator to export.', 'ecfi-cf-workflow' ); ?></p>
+		</div>
+	<?php endif; ?>
+
+	<?php if ( isset( $_GET['ecfi_error'] ) && 'no_selection_invite' === $_GET['ecfi_error'] ) : ?>
+		<div class="notice notice-warning is-dismissible">
+			<p><?php esc_html_e( 'Please select at least one collaborator to send an invitation to.', 'ecfi-cf-workflow' ); ?></p>
+		</div>
+	<?php endif; ?>
+
+	<?php if ( isset( $_GET['ecfi_invite'] ) && 'sent' === $_GET['ecfi_invite'] ) : ?>
+		<div class="notice notice-success is-dismissible">
+			<p><?php esc_html_e( 'Invitation email sent.', 'ecfi-cf-workflow' ); ?></p>
+		</div>
+	<?php endif; ?>
+
+	<?php if ( isset( $_GET['ecfi_invite'] ) && 'failed' === $_GET['ecfi_invite'] ) : ?>
+		<div class="notice notice-error is-dismissible">
+			<p><?php esc_html_e( 'Could not send the invitation email. Please try again.', 'ecfi-cf-workflow' ); ?></p>
+		</div>
+	<?php endif; ?>
+
+	<?php if ( $bulk_send_notice ) :
+		$bs_sent   = $bulk_send_notice['sent'];
+		$bs_failed = $bulk_send_notice['failed'];
+	?>
+		<div class="notice <?php echo esc_attr( $bs_failed > 0 ? 'notice-warning' : 'notice-success' ); ?> is-dismissible">
+			<p>
+				<?php
+				echo esc_html(
+					sprintf(
+						/* translators: 1: number sent, 2: total attempted (sent + failed) */
+						__( 'Sent %1$d of %2$d invitations.', 'ecfi-cf-workflow' ),
+						$bs_sent,
+						$bs_sent + $bs_failed
+					)
+				);
+				if ( $bs_failed > 0 ) {
+					echo ' ';
+					echo esc_html(
+						sprintf(
+							/* translators: 1: number failed, 2: comma-separated list of names */
+							__( '%1$d failed: %2$s', 'ecfi-cf-workflow' ),
+							$bs_failed,
+							implode( ', ', $bulk_send_notice['failed_names'] )
+						)
+					);
+				}
+				?>
+			</p>
 		</div>
 	<?php endif; ?>
 
