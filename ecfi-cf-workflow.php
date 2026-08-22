@@ -23,6 +23,7 @@ define( 'ECFI_CF_WORKFLOW_VERSION', '0.1.0' );
 define( 'ECFI_CF_WORKFLOW_DIR', plugin_dir_path( __FILE__ ) );
 define( 'ECFI_CF_WORKFLOW_URL', plugin_dir_url( __FILE__ ) );
 
+require_once ECFI_CF_WORKFLOW_DIR . 'vendor/autoload.php';
 require_once ECFI_CF_WORKFLOW_DIR . 'includes/class-ecfi-cfw-database.php';
 require_once ECFI_CF_WORKFLOW_DIR . 'includes/class-ecfi-cfw-activator.php';
 require_once ECFI_CF_WORKFLOW_DIR . 'includes/class-ecfi-cfw-collaborator.php';
@@ -33,6 +34,7 @@ require_once ECFI_CF_WORKFLOW_DIR . 'admin/class-ecfi-cfw-admin.php';
 require_once ECFI_CF_WORKFLOW_DIR . 'admin/class-ecfi-cfw-review-page.php';
 require_once ECFI_CF_WORKFLOW_DIR . 'admin/class-ecfi-cfw-audit-log-page.php';
 require_once ECFI_CF_WORKFLOW_DIR . 'admin/class-ecfi-cfw-pending-changes-list-table.php';
+require_once ECFI_CF_WORKFLOW_DIR . 'admin/class-ecfi-cfw-export.php';
 require_once ECFI_CF_WORKFLOW_DIR . 'admin/class-ecfi-cfw-collaborators-page.php';
 require_once ECFI_CF_WORKFLOW_DIR . 'admin/class-ecfi-cfw-collaborators-list-table.php';
 require_once ECFI_CF_WORKFLOW_DIR . 'admin/class-ecfi-cfw-assignment-ajax.php';

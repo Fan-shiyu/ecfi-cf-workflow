@@ -15,16 +15,30 @@ class ECFI_CFW_Collaborators_Page {
 
 	/**
 	 * Dispatches POST actions before the admin header is sent (called via load- hook).
+	 * Also handles GET-based actions that must run before output (export_all, stream_export).
 	 * Nonce checks happen inside each private handler.
 	 *
 	 * @return void
 	 */
 	public function handle_early_post(): void {
-		if ( 'POST' !== $_SERVER['REQUEST_METHOD'] ) {
+		if ( ! current_user_can( 'manage_options' ) ) {
 			return;
 		}
 
-		if ( ! current_user_can( 'manage_options' ) ) {
+		// GET-based actions that must fire before any output.
+		$get_ecfi_action = sanitize_key( $_GET['ecfi_action'] ?? '' );
+
+		if ( 'export_all' === $get_ecfi_action ) {
+			$this->handle_export_all();
+			return;
+		}
+
+		if ( 'stream_export' === $get_ecfi_action ) {
+			$this->handle_stream_export();
+			return;
+		}
+
+		if ( 'POST' !== $_SERVER['REQUEST_METHOD'] ) {
 			return;
 		}
 
@@ -45,6 +59,9 @@ class ECFI_CFW_Collaborators_Page {
 				break;
 			case 'bulk_revoke':
 				$this->handle_bulk_revoke();
+				break;
+			case 'export_mail_merge':
+				$this->handle_bulk_export();
 				break;
 		}
 	}
@@ -99,6 +116,17 @@ class ECFI_CFW_Collaborators_Page {
 				add_query_arg(
 					'ecfi_error',
 					'validation',
+					$this->list_url()
+				)
+			);
+			exit;
+		}
+
+		if ( ! is_email( $email ) ) {
+			wp_redirect(
+				add_query_arg(
+					'ecfi_error',
+					'email_invalid',
 					$this->list_url()
 				)
 			);
@@ -186,6 +214,96 @@ class ECFI_CFW_Collaborators_Page {
 		exit;
 	}
 
+	/**
+	 * Handles the "Export for mail merge" bulk action (selected rows).
+	 *
+	 * @return void
+	 */
+	private function handle_bulk_export(): void {
+		check_admin_referer( 'bulk-collaborators' );
+
+		$ids = array_filter( array_map( 'absint', (array) ( $_POST['collaborator_ids'] ?? array() ) ) );
+
+		if ( empty( $ids ) ) {
+			wp_redirect( add_query_arg( 'ecfi_error', 'no_selection', $this->list_url() ) );
+			exit;
+		}
+
+		$result = ECFI_CFW_Export::generate( $ids );
+		$this->redirect_with_download( $result );
+	}
+
+	// -------------------------------------------------------------------------
+	// GET handlers (fire before output via load- hook)
+	// -------------------------------------------------------------------------
+
+	/**
+	 * Handles the "Export all for mail merge" GET action.
+	 *
+	 * @return void
+	 */
+	private function handle_export_all(): void {
+		check_admin_referer( 'ecfi_export_all' );
+
+		$ids = ECFI_CFW_Collaborator::get_all_ids();
+
+		if ( empty( $ids ) ) {
+			wp_redirect( add_query_arg( 'ecfi_error', 'no_collaborators', $this->list_url() ) );
+			exit;
+		}
+
+		$result = ECFI_CFW_Export::generate( $ids );
+		$this->redirect_with_download( $result );
+	}
+
+	/**
+	 * Streams a previously generated xlsx temp file to the browser.
+	 *
+	 * @return never
+	 */
+	private function handle_stream_export(): never {
+		$dl_key = sanitize_key( $_GET['ecfi_dl'] ?? '' );
+
+		if ( ! $dl_key ) {
+			wp_die( esc_html__( 'Invalid download key.', 'ecfi-cf-workflow' ) );
+		}
+
+		check_admin_referer( 'ecfi_stream_' . $dl_key );
+
+		$path = get_transient( 'ecfi_dl_' . $dl_key );
+		delete_transient( 'ecfi_dl_' . $dl_key );
+
+		ECFI_CFW_Export::stream(
+			(string) $path,
+			'ecfi-mailmerge-export-' . wp_date( 'Y-m-d' ) . '.xlsx'
+		);
+	}
+
+	/**
+	 * Stores the generated file in a transient and redirects to the list page
+	 * with query params that trigger the notice + auto-download JS.
+	 *
+	 * @param array $result Return value of ECFI_CFW_Export::generate().
+	 * @return never
+	 */
+	private function redirect_with_download( array $result ): never {
+		$dl_key = wp_generate_password( 16, false );
+		set_transient( 'ecfi_dl_' . $dl_key, $result['path'], 120 );
+
+		wp_redirect(
+			add_query_arg(
+				array(
+					'ecfi_dl'       => $dl_key,
+					'ecfi_exported' => $result['exported'],
+					'ecfi_skipped'  => $result['skipped'],
+					'_wpnonce'      => wp_create_nonce( 'ecfi_dl_notice' ),
+				),
+				$this->list_url()
+			)
+		);
+		exit;
+	}
+
 	// -------------------------------------------------------------------------
 	// View renderers
 	// -------------------------------------------------------------------------
@@ -198,6 +316,36 @@ class ECFI_CFW_Collaborators_Page {
 	private function render_list(): void {
 		$table = new ECFI_CFW_Collaborators_List_Table();
 		$table->prepare_items();
+
+		$export_all_url = wp_nonce_url(
+			add_query_arg( 'ecfi_action', 'export_all', $this->list_url() ),
+			'ecfi_export_all'
+		);
+
+		$export_notice = null;
+
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended
+		if (
+			isset( $_GET['ecfi_dl'], $_GET['_wpnonce'] ) &&
+			wp_verify_nonce( sanitize_key( $_GET['_wpnonce'] ), 'ecfi_dl_notice' )
+		) {
+			$dl_key        = sanitize_key( $_GET['ecfi_dl'] );
+			$export_notice = array(
+				'exported' => absint( $_GET['ecfi_exported'] ?? 0 ),
+				'skipped'  => absint( $_GET['ecfi_skipped'] ?? 0 ),
+				'dl_url'   => wp_nonce_url(
+					add_query_arg(
+						array(
+							'ecfi_action' => 'stream_export',
+							'ecfi_dl'     => $dl_key,
+						),
+						$this->list_url()
+					),
+					'ecfi_stream_' . $dl_key
+				),
+			);
+		}
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
 
 		include ECFI_CF_WORKFLOW_DIR . 'admin/views/collaborators-list.php';
 	}

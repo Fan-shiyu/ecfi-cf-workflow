@@ -76,7 +76,8 @@ class ECFI_CFW_Collaborators_List_Table extends WP_List_Table {
 	 */
 	protected function get_bulk_actions(): array {
 		return array(
-			'bulk_revoke' => __( 'Revoke', 'ecfi-cf-workflow' ),
+			'bulk_revoke'        => __( 'Revoke', 'ecfi-cf-workflow' ),
+			'export_mail_merge'  => __( 'Export for mail merge', 'ecfi-cf-workflow' ),
 		);
 	}
 

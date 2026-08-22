@@ -226,6 +226,20 @@ class ECFI_CFW_Collaborator {
 	}
 
 	/**
+	 * Returns every collaborator ID in the table, ordered by id ASC.
+	 *
+	 * @return int[]
+	 */
+	public static function get_all_ids(): array {
+		global $wpdb;
+
+		$table = ECFI_CFW_Database::get_table_name( 'collaborators' );
+		$ids   = $wpdb->get_col( "SELECT id FROM `{$table}` ORDER BY id ASC" ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+
+		return array_map( 'intval', $ids ?: array() );
+	}
+
+	/**
 	 * Deletes a collaborator row. Prefer set_status('revoked') for safety.
 	 *
 	 * @param int $id Row ID.
