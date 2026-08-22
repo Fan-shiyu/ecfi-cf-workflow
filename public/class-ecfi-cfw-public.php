@@ -289,6 +289,19 @@ class ECFI_CFW_Public {
 			false
 		);
 
+		// Collaborator confirmation. Full Form has no rejected-field granularity
+		// (out of scope to add), so $rejected is always empty. organisation-type
+		// is excluded from the diff: this template has no input for it, so it is
+		// always submitted as '' — for a foundation whose real org-type is
+		// non-empty that reads as a genuine change above, which it isn't.
+		ECFI_CFW_Mailer::send_collaborator_confirmation(
+			(int) $collaborator->id,
+			$foundation_id,
+			$submission_id,
+			array(),
+			array( 'organisation-type' )
+		);
+
 		// PRG: redirect to landing page with success flag.
 		wp_redirect( home_url( '/' ) . '?ecfi_token=' . rawurlencode( $token ) . '&ecfi_submitted=1' );
 		exit;
@@ -436,6 +449,8 @@ class ECFI_CFW_Public {
 				$inserted_count,
 				true
 			);
+
+			ECFI_CFW_Mailer::send_new_foundation_confirmation( (int) $collaborator->id, $post_id );
 		}
 
 		wp_redirect( home_url( '/' ) . '?ecfi_token=' . rawurlencode( $token ) . '&ecfi_new_foundation=1' );

@@ -324,21 +324,38 @@ class ECFI_CFW_Table_Controller {
 			}
 		}
 
+		// Collaborator confirmation: sent on success/partial regardless of
+		// $saved_count — even an all-rejected partial (nothing saved) should
+		// tell the collaborator their field(s) need resubmitting. This is
+		// deliberately outside the $saved_count>0 block above, which gates
+		// Kamil's notification and the audit trail on there being something
+		// for Kamil to actually review.
+		if ( ! $is_bulk ) {
+			ECFI_CFW_Mailer::send_collaborator_confirmation(
+				(int) $collaborator->id,
+				$foundation_id,
+				$submission_id,
+				$rejected
+			);
+		}
+
 		if ( empty( $rejected ) ) {
 			wp_send_json_success(
 				array(
-					'status'      => 'success',
-					'message'     => 'Changes submitted for review.',
-					'field_count' => $saved_count,
+					'status'        => 'success',
+					'message'       => 'Changes submitted for review.',
+					'field_count'   => $saved_count,
+					'submission_id' => $submission_id,
 				)
 			);
 		} else {
 			wp_send_json_success(
 				array(
-					'status'      => 'partial',
-					'message'     => __( 'Some changes were submitted for review, but one or more fields were not saved.', 'ecfi-cf-workflow' ),
-					'field_count' => $saved_count,
-					'rejected'    => $rejected,
+					'status'        => 'partial',
+					'message'       => __( 'Some changes were submitted for review, but one or more fields were not saved.', 'ecfi-cf-workflow' ),
+					'field_count'   => $saved_count,
+					'rejected'      => $rejected,
+					'submission_id' => $submission_id,
 				)
 			);
 		}
@@ -349,14 +366,22 @@ class ECFI_CFW_Table_Controller {
 	// -------------------------------------------------------------------------
 
 	/**
-	 * Sends ONE combined notification email after a "Submit all changes" batch,
-	 * covering every foundation in that batch that had a real success/partial
-	 * save. Called once by the client after its sequential per-row loop finishes.
+	 * Sends the two consolidated emails after a "Submit all changes" batch:
+	 * one to Kamil (unchanged from Item 5) and one to the collaborator (Item 6).
+	 * Called once by the client after its sequential per-row loop finishes.
 	 *
-	 * Foundation titles are resolved server-side (not trusted from the client) —
-	 * the client only supplies which foundation IDs to include and how many
-	 * fields each saved, both of which were already validated moments earlier
-	 * by ajax_submit_table_row() for the very same request.
+	 * The client sends every foundation that ended success/partial (regardless
+	 * of field_count) — Kamil's email only cares about foundations with a real
+	 * save (field_count>0, exactly as before); the collaborator's confirmation
+	 * covers every one of them, since even an all-rejected partial should tell
+	 * the collaborator their field needs resubmitting.
+	 *
+	 * Foundation titles are resolved server-side (not trusted from the client).
+	 * submission_id is cross-checked against the DB (confirms the returned rows'
+	 * foundation_id/collaborator_id actually match) before being used to build
+	 * the collaborator's diff section — defense against a tampered submission_id.
+	 * rejected_fields are bare field-name strings only (no free text is ever
+	 * trusted from the client here); labels/messages are rebuilt server-side.
 	 *
 	 * @return void
 	 */
@@ -378,33 +403,66 @@ class ECFI_CFW_Table_Controller {
 
 		$assigned_ids = ECFI_CFW_Assignment::get_foundation_ids_for_collaborator( (int) $collaborator->id );
 
-		$lines = array();
-		foreach ( $raw as $entry ) {
-			$foundation_id = absint( $entry['foundation_id'] ?? 0 );
-			$field_count   = absint( $entry['field_count'] ?? 0 );
+		$kamil_lines      = array();
+		$collab_sections  = array();
 
-			if ( ! $foundation_id || $field_count <= 0 || ! in_array( $foundation_id, $assigned_ids, true ) ) {
-				continue; // Not assigned to this collaborator, or nothing to report — skip.
+		foreach ( $raw as $entry ) {
+			$foundation_id   = absint( $entry['foundation_id'] ?? 0 );
+			$field_count     = absint( $entry['field_count'] ?? 0 );
+			$submission_id   = sanitize_text_field( wp_unslash( $entry['submission_id'] ?? '' ) );
+			$rejected_fields = array_map( 'sanitize_text_field', (array) ( $entry['rejected_fields'] ?? array() ) );
+
+			if ( ! $foundation_id || ! in_array( $foundation_id, $assigned_ids, true ) ) {
+				continue; // Not assigned to this collaborator — skip entirely.
 			}
 
-			$title = get_the_title( $foundation_id );
-			if ( '' === $title ) {
+			if ( $field_count > 0 ) {
+				$title = get_the_title( $foundation_id );
+				if ( '' !== $title ) {
+					$kamil_lines[] = array(
+						'title'       => $title,
+						'field_count' => $field_count,
+					);
+				}
+			}
+
+			if ( '' === $submission_id ) {
 				continue;
 			}
 
-			$lines[] = array(
-				'title'       => $title,
-				'field_count' => $field_count,
+			$rows = ECFI_CFW_Pending_Changes::get_by_submission_id( $submission_id );
+			$valid_submission = ! empty( $rows )
+				&& (int) $rows[0]->foundation_id === $foundation_id
+				&& (int) $rows[0]->collaborator_id === (int) $collaborator->id;
+
+			// A submission_id can legitimately have zero rows (an all-rejected
+			// partial saved nothing) — that's still a valid, includable section
+			// as long as it has rejected_fields to report; only reject entries
+			// whose submission_id doesn't match this foundation/collaborator at all.
+			if ( ! $valid_submission && ! empty( $rows ) ) {
+				continue; // Rows exist but belong to a different foundation/collaborator — spoofed.
+			}
+
+			if ( empty( $rows ) && empty( $rejected_fields ) ) {
+				continue; // Nothing saved, nothing rejected — nothing to report.
+			}
+
+			$collab_sections[] = array(
+				'foundation_id'   => $foundation_id,
+				'submission_id'   => $submission_id,
+				'rejected_fields' => $rejected_fields,
 			);
 		}
 
-		if ( empty( $lines ) ) {
-			wp_send_json_success( array( 'sent' => false ) );
+		if ( ! empty( $kamil_lines ) ) {
+			ECFI_CFW_Mailer::send_bulk_submission_notification( (int) $collaborator->id, $kamil_lines );
 		}
 
-		$sent = ECFI_CFW_Mailer::send_bulk_submission_notification( (int) $collaborator->id, $lines );
+		if ( ! empty( $collab_sections ) ) {
+			ECFI_CFW_Mailer::send_bulk_collaborator_confirmation( (int) $collaborator->id, $collab_sections );
+		}
 
-		wp_send_json_success( array( 'sent' => $sent ) );
+		wp_send_json_success( array( 'sent' => ! empty( $kamil_lines ) ) );
 	}
 
 	// -------------------------------------------------------------------------

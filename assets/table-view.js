@@ -382,11 +382,12 @@
 	 * @return {Object} {status, fieldCount, rejected, message}
 	 */
 	function applySubmitResult( foundId, tr, json ) {
-		var data       = json.data || {};
-		var status     = data.status || ( json.success ? 'success' : 'error' );
-		var fieldCount = data.field_count || 0;
-		var rejected   = data.rejected || [];
-		var message    = data.message || '';
+		var data         = json.data || {};
+		var status       = data.status || ( json.success ? 'success' : 'error' );
+		var fieldCount   = data.field_count || 0;
+		var rejected     = data.rejected || [];
+		var message      = data.message || '';
+		var submissionId = data.submission_id || '';
 
 		var rejectedFieldNames = rejected.map( function ( r ) { return r.field; } );
 
@@ -426,7 +427,7 @@
 
 		updateSubmitAllButton();
 
-		return { status: status, fieldCount: fieldCount, rejected: rejected, message: message };
+		return { status: status, fieldCount: fieldCount, rejected: rejected, message: message, submissionId: submissionId };
 	}
 
 	// -------------------------------------------------------------------------
@@ -572,6 +573,7 @@
 						status:       result.status,
 						fieldCount:   result.fieldCount,
 						rejected:     result.rejected,
+						submissionId: result.submissionId,
 					} );
 				} )
 				.catch( function () {
@@ -581,6 +583,7 @@
 						status:       'error',
 						fieldCount:   0,
 						rejected:     [],
+						submissionId: '',
 					} );
 				} )
 				.then( next );
@@ -590,19 +593,34 @@
 	}
 
 	function finishBulkSubmit( results ) {
-		// Consolidated notification — best-effort, never blocks or retries the batch.
+		// Consolidated notifications — best-effort, never blocks or retries the batch.
+		// toNotify (Kamil-relevant, unchanged from Item 5) only counts foundations
+		// with a real save — it alone drives the "notification may not have been
+		// sent" warning below. toConfirm (collaborator-relevant, wider) includes
+		// every success/partial foundation regardless of field count, since even
+		// an all-rejected partial should tell the collaborator their field needs
+		// resubmitting — the request still needs sending even when toNotify is
+		// empty, so the two must stay separate rather than reusing one filter.
 		var toNotify = results.filter( function ( r ) {
 			return ( 'success' === r.status || 'partial' === r.status ) && r.fieldCount > 0;
 		} );
+		var toConfirm = results.filter( function ( r ) {
+			return 'success' === r.status || 'partial' === r.status;
+		} );
 
 		var notifyPromise;
-		if ( toNotify.length > 0 ) {
+		if ( toConfirm.length > 0 ) {
 			var params = new URLSearchParams( {
 				action:      'ecfi_cfw_submit_bulk_notify',
 				nonce:       cfg.nonce,
 				token:       cfg.token,
-				foundations: JSON.stringify( toNotify.map( function ( r ) {
-					return { foundation_id: r.foundationId, field_count: r.fieldCount };
+				foundations: JSON.stringify( toConfirm.map( function ( r ) {
+					return {
+						foundation_id:   r.foundationId,
+						field_count:     r.fieldCount,
+						submission_id:   r.submissionId,
+						rejected_fields: ( r.rejected || [] ).map( function ( x ) { return x.field; } ),
+					};
 				} ) ),
 			} );
 
