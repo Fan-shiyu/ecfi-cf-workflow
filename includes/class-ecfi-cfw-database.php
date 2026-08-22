@@ -12,7 +12,7 @@ defined( 'ABSPATH' ) || exit;
  */
 class ECFI_CFW_Database {
 
-	const SCHEMA_VERSION    = '1.0.0';
+	const SCHEMA_VERSION    = '1.1.0';
 	const VERSION_OPTION    = 'ecfi_cfw_schema_version';
 
 	/**
@@ -79,6 +79,8 @@ class ECFI_CFW_Database {
 			status            ENUM('active', 'revoked') NOT NULL DEFAULT 'active',
 			created_at        DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
 			last_used_at      DATETIME DEFAULT NULL,
+			invited_at        DATETIME DEFAULT NULL,
+			last_submitted_at DATETIME DEFAULT NULL,
 			created_by        BIGINT(20) UNSIGNED DEFAULT NULL,
 			notes             TEXT DEFAULT NULL,
 			PRIMARY KEY (id),
@@ -144,5 +146,44 @@ class ECFI_CFW_Database {
 		}
 
 		update_option( self::VERSION_OPTION, self::SCHEMA_VERSION );
+	}
+
+	/**
+	 * Upgrades an existing install's schema if the stored version is behind
+	 * the version this code targets. Safe to call on every request — it is a
+	 * no-op once the stored version matches. Hooked on `plugins_loaded` so it
+	 * also covers already-active installs that never get reactivated.
+	 *
+	 * @return void
+	 */
+	public static function maybe_upgrade(): void {
+		if ( self::get_installed_version() === self::SCHEMA_VERSION ) {
+			return;
+		}
+
+		// dbDelta() diffs existing schema against the CREATE TABLE strings and
+		// only adds what's missing — safe to re-run against tables that
+		// already exist and already have data.
+		self::install();
+
+		// Safety net: dbDelta's column-diff parsing can be finicky (e.g. around
+		// ENUM(...) columns containing commas). Verify the two new columns
+		// actually landed, and add them directly if dbDelta silently missed one.
+		global $wpdb;
+		$table = self::get_table_name( 'collaborators' );
+
+		foreach ( array( 'invited_at', 'last_submitted_at' ) as $column ) {
+			$exists = $wpdb->get_var(
+				$wpdb->prepare(
+					"SHOW COLUMNS FROM `{$table}` LIKE %s", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+					$column
+				)
+			);
+
+			if ( ! $exists ) {
+				error_log( "ECFI CF Workflow: dbDelta did not add column '{$column}' to {$table}; adding it directly." ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+				$wpdb->query( "ALTER TABLE `{$table}` ADD COLUMN `{$column}` DATETIME DEFAULT NULL" ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+			}
+		}
 	}
 }

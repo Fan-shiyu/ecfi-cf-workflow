@@ -15,6 +15,42 @@
 			} );
 		} );
 
+		// Confirm dialog for the "Send invitation email" bulk action — lists the
+		// count and names of active collaborators who will actually receive an
+		// email (the server-side handler is still the authoritative filter that
+		// skips revoked rows; this just keeps the confirm message honest).
+		[ 'doaction', 'doaction2' ].forEach( function ( buttonId ) {
+			var button = document.getElementById( buttonId );
+			if ( ! button ) { return; }
+
+			button.addEventListener( 'click', function ( e ) {
+				var selectId = ( 'doaction' === buttonId ) ? 'bulk-action-selector-top' : 'bulk-action-selector-bottom';
+				var select   = document.getElementById( selectId );
+				if ( ! select || 'send_invite_email' !== select.value ) { return; }
+
+				var checked = document.querySelectorAll( 'input[name="collaborator_ids[]"]:checked' );
+				var names   = [];
+				checked.forEach( function ( checkbox ) {
+					if ( 'active' === checkbox.getAttribute( 'data-status' ) ) {
+						names.push( checkbox.getAttribute( 'data-name' ) );
+					}
+				} );
+
+				if ( 0 === names.length ) {
+					return; // No active collaborators selected — let the server show its own notice.
+				}
+
+				var message = ( ecfiCfwAdmin && ecfiCfwAdmin.confirmBulkSendEmail )
+					? ecfiCfwAdmin.confirmBulkSendEmail
+					: 'Send invitation email to %d collaborator(s)?';
+				message = message.replace( '%d', names.length ) + '\n\n' + names.join( ', ' );
+
+				if ( ! window.confirm( message ) ) {
+					e.preventDefault();
+				}
+			} );
+		} );
+
 		// Audit log expand/collapse — event delegation, one listener on the table.
 		var auditTable = document.getElementById( 'ecfi-cfw-audit-log-table' );
 		if ( auditTable ) {
