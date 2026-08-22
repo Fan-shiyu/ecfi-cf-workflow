@@ -453,7 +453,10 @@ class ECFI_CFW_Table_Controller {
 			foreach ( $all_terms as $term ) {
 				$oid = (int) $term->object_id;
 				if ( ! isset( $term_data[ $oid ][ $term->taxonomy ] ) ) {
-					$term_data[ $oid ][ $term->taxonomy ] = $term->slug;
+					// Country is a read-only text cell with no client-side slug-to-name
+					// lookup (unlike organisation-type/-status, which render as <select>
+					// elements whose value IS the slug) — store its display name instead.
+					$term_data[ $oid ][ $term->taxonomy ] = ( $country_tax === $term->taxonomy ) ? $term->name : $term->slug;
 				}
 			}
 		}
