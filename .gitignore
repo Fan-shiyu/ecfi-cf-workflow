@@ -10,6 +10,7 @@ wp-config.php
 # Build artifacts
 *.zip
 *.log
+*.phar
 
 # OS files
 .DS_Store

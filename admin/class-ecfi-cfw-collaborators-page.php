@@ -15,36 +15,70 @@ class ECFI_CFW_Collaborators_Page {
 
 	/**
 	 * Dispatches POST actions before the admin header is sent (called via load- hook).
+	 * Also handles GET-based actions that must run before output (export_all, stream_export).
 	 * Nonce checks happen inside each private handler.
 	 *
 	 * @return void
 	 */
 	public function handle_early_post(): void {
-		if ( 'POST' !== $_SERVER['REQUEST_METHOD'] ) {
-			return;
-		}
-
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return;
 		}
 
+		// GET-based actions that must fire before any output.
+		$get_ecfi_action = sanitize_key( $_GET['ecfi_action'] ?? '' );
+
+		if ( 'export_all' === $get_ecfi_action ) {
+			$this->handle_export_all();
+			return;
+		}
+
+		if ( 'stream_export' === $get_ecfi_action ) {
+			$this->handle_stream_export();
+			return;
+		}
+
+		// Single-row GET actions (Revoke / Reactivate / Regenerate Token links).
+		// These use a nonce'd GET link rather than a POST form, because the list
+		// table already sits inside a POST form for bulk actions — nesting a
+		// <form> per row inside it is invalid HTML and causes browsers to
+		// mis-associate fields between the two forms.
+		$row_action = sanitize_key( $_GET['ecfi_row_action'] ?? '' );
+		$row_id     = absint( $_GET['id'] ?? 0 );
+
+		if ( $row_action && $row_id > 0 ) {
+			switch ( $row_action ) {
+				case 'revoke':
+					$this->handle_status_change( 'revoked', $row_id );
+					break;
+				case 'reactivate':
+					$this->handle_status_change( 'active', $row_id );
+					break;
+				case 'regenerate_token':
+					$this->handle_regenerate_token( $row_id );
+					break;
+			}
+			return;
+		}
+
+		if ( 'POST' !== $_SERVER['REQUEST_METHOD'] ) {
+			return;
+		}
+
 		$action = sanitize_key( $_POST['action'] ?? '' );
+		if ( '-1' === $action || '' === $action ) {
+			$action = sanitize_key( $_POST['action2'] ?? '' );
+		}
 
 		switch ( $action ) {
 			case 'save_collaborator':
 				$this->handle_save();
 				break;
-			case 'revoke_collaborator':
-				$this->handle_status_change( 'revoked' );
-				break;
-			case 'reactivate_collaborator':
-				$this->handle_status_change( 'active' );
-				break;
-			case 'regenerate_token':
-				$this->handle_regenerate_token();
-				break;
 			case 'bulk_revoke':
 				$this->handle_bulk_revoke();
+				break;
+			case 'export_mail_merge':
+				$this->handle_bulk_export();
 				break;
 		}
 	}
@@ -90,11 +124,11 @@ class ECFI_CFW_Collaborators_Page {
 	private function handle_save(): void {
 		check_admin_referer( 'ecfi_cfw_collaborator_form' );
 
-		$id   = absint( $_POST['collaborator_id'] ?? 0 );
-		$name  = sanitize_text_field( $_POST['name'] ?? '' );
-		$email = sanitize_email( $_POST['email'] ?? '' );
+		$id        = absint( $_POST['collaborator_id'] ?? 0 );
+		$name      = sanitize_text_field( $_POST['name'] ?? '' );
+		$email_raw = trim( (string) ( $_POST['email'] ?? '' ) );
 
-		if ( '' === $name || '' === $email ) {
+		if ( '' === $name || '' === $email_raw ) {
 			wp_redirect(
 				add_query_arg(
 					'ecfi_error',
@@ -104,6 +138,22 @@ class ECFI_CFW_Collaborators_Page {
 			);
 			exit;
 		}
+
+		// Check format on the raw input — sanitize_email() reduces anything
+		// without an '@' to '', which would otherwise make an invalid address
+		// look like a blank one and report the wrong error.
+		if ( ! is_email( $email_raw ) ) {
+			wp_redirect(
+				add_query_arg(
+					'ecfi_error',
+					'email_invalid',
+					$this->list_url()
+				)
+			);
+			exit;
+		}
+
+		$email = sanitize_email( $email_raw );
 
 		$data = array(
 			'name'              => $name,
@@ -132,10 +182,10 @@ class ECFI_CFW_Collaborators_Page {
 	 * Handles revoke and reactivate row actions.
 	 *
 	 * @param string $status 'revoked' or 'active'.
+	 * @param int    $id     Collaborator ID.
 	 * @return void
 	 */
-	private function handle_status_change( string $status ): void {
-		$id = absint( $_POST['collaborator_id'] ?? 0 );
+	private function handle_status_change( string $status, int $id ): void {
 		check_admin_referer( "ecfi_cfw_{$status}_{$id}" );
 
 		ECFI_CFW_Collaborator::set_status( $id, $status );
@@ -150,10 +200,10 @@ class ECFI_CFW_Collaborators_Page {
 	/**
 	 * Handles token regeneration row action.
 	 *
+	 * @param int $id Collaborator ID.
 	 * @return void
 	 */
-	private function handle_regenerate_token(): void {
-		$id = absint( $_POST['collaborator_id'] ?? 0 );
+	private function handle_regenerate_token( int $id ): void {
 		check_admin_referer( "ecfi_cfw_regen_{$id}" );
 
 		ECFI_CFW_Collaborator::regenerate_token( $id );
@@ -186,6 +236,96 @@ class ECFI_CFW_Collaborators_Page {
 		exit;
 	}
 
+	/**
+	 * Handles the "Export for mail merge" bulk action (selected rows).
+	 *
+	 * @return void
+	 */
+	private function handle_bulk_export(): void {
+		check_admin_referer( 'bulk-collaborators' );
+
+		$ids = array_filter( array_map( 'absint', (array) ( $_POST['collaborator_ids'] ?? array() ) ) );
+
+		if ( empty( $ids ) ) {
+			wp_redirect( add_query_arg( 'ecfi_error', 'no_selection', $this->list_url() ) );
+			exit;
+		}
+
+		$result = ECFI_CFW_Export::generate( $ids );
+		$this->redirect_with_download( $result );
+	}
+
+	// -------------------------------------------------------------------------
+	// GET handlers (fire before output via load- hook)
+	// -------------------------------------------------------------------------
+
+	/**
+	 * Handles the "Export all for mail merge" GET action.
+	 *
+	 * @return void
+	 */
+	private function handle_export_all(): void {
+		check_admin_referer( 'ecfi_export_all' );
+
+		$ids = ECFI_CFW_Collaborator::get_all_ids();
+
+		if ( empty( $ids ) ) {
+			wp_redirect( add_query_arg( 'ecfi_error', 'no_collaborators', $this->list_url() ) );
+			exit;
+		}
+
+		$result = ECFI_CFW_Export::generate( $ids );
+		$this->redirect_with_download( $result );
+	}
+
+	/**
+	 * Streams a previously generated xlsx temp file to the browser.
+	 *
+	 * @return never
+	 */
+	private function handle_stream_export(): never {
+		$dl_key = sanitize_key( $_GET['ecfi_dl'] ?? '' );
+
+		if ( ! $dl_key ) {
+			wp_die( esc_html__( 'Invalid download key.', 'ecfi-cf-workflow' ) );
+		}
+
+		check_admin_referer( 'ecfi_stream_' . $dl_key );
+
+		$path = get_transient( 'ecfi_dl_' . $dl_key );
+		delete_transient( 'ecfi_dl_' . $dl_key );
+
+		ECFI_CFW_Export::stream(
+			(string) $path,
+			'ecfi-mailmerge-export-' . wp_date( 'Y-m-d' ) . '.xlsx'
+		);
+	}
+
+	/**
+	 * Stores the generated file in a transient and redirects to the list page
+	 * with query params that trigger the notice + auto-download JS.
+	 *
+	 * @param array $result Return value of ECFI_CFW_Export::generate().
+	 * @return never
+	 */
+	private function redirect_with_download( array $result ): never {
+		$dl_key = wp_generate_password( 16, false );
+		set_transient( 'ecfi_dl_' . $dl_key, $result['path'], 120 );
+
+		wp_redirect(
+			add_query_arg(
+				array(
+					'ecfi_dl'       => $dl_key,
+					'ecfi_exported' => $result['exported'],
+					'ecfi_skipped'  => $result['skipped'],
+					'_wpnonce'      => wp_create_nonce( 'ecfi_dl_notice' ),
+				),
+				$this->list_url()
+			)
+		);
+		exit;
+	}
+
 	// -------------------------------------------------------------------------
 	// View renderers
 	// -------------------------------------------------------------------------
@@ -198,6 +338,36 @@ class ECFI_CFW_Collaborators_Page {
 	private function render_list(): void {
 		$table = new ECFI_CFW_Collaborators_List_Table();
 		$table->prepare_items();
+
+		$export_all_url = wp_nonce_url(
+			add_query_arg( 'ecfi_action', 'export_all', $this->list_url() ),
+			'ecfi_export_all'
+		);
+
+		$export_notice = null;
+
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended
+		if (
+			isset( $_GET['ecfi_dl'], $_GET['_wpnonce'] ) &&
+			wp_verify_nonce( sanitize_key( $_GET['_wpnonce'] ), 'ecfi_dl_notice' )
+		) {
+			$dl_key        = sanitize_key( $_GET['ecfi_dl'] );
+			$export_notice = array(
+				'exported' => absint( $_GET['ecfi_exported'] ?? 0 ),
+				'skipped'  => absint( $_GET['ecfi_skipped'] ?? 0 ),
+				'dl_url'   => wp_nonce_url(
+					add_query_arg(
+						array(
+							'ecfi_action' => 'stream_export',
+							'ecfi_dl'     => $dl_key,
+						),
+						$this->list_url()
+					),
+					'ecfi_stream_' . $dl_key
+				),
+			);
+		}
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
 
 		include ECFI_CF_WORKFLOW_DIR . 'admin/views/collaborators-list.php';
 	}

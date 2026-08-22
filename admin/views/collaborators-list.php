@@ -3,7 +3,9 @@
  * Collaborators list view template.
  *
  * Available variables:
- *   $table  ECFI_CFW_Collaborators_List_Table — already had prepare_items() called.
+ *   $table          ECFI_CFW_Collaborators_List_Table — already had prepare_items() called.
+ *   $export_all_url string — nonce-signed URL for "Export all for mail merge".
+ *   $export_notice  array|null — {exported, skipped, dl_url} when a download is ready.
  *
  * @package ECFI_CF_Workflow
  */
@@ -28,6 +30,61 @@ defined( 'ABSPATH' ) || exit;
 			<p><?php esc_html_e( 'Name and email are required fields.', 'ecfi-cf-workflow' ); ?></p>
 		</div>
 	<?php endif; ?>
+
+	<?php if ( isset( $_GET['ecfi_error'] ) && 'email_invalid' === $_GET['ecfi_error'] ) : ?>
+		<div class="notice notice-error is-dismissible">
+			<p><?php esc_html_e( 'Please enter a valid email address.', 'ecfi-cf-workflow' ); ?></p>
+		</div>
+	<?php endif; ?>
+
+	<?php if ( isset( $_GET['ecfi_error'] ) && 'no_selection' === $_GET['ecfi_error'] ) : ?>
+		<div class="notice notice-warning is-dismissible">
+			<p><?php esc_html_e( 'Please select at least one collaborator to export.', 'ecfi-cf-workflow' ); ?></p>
+		</div>
+	<?php endif; ?>
+
+	<?php if ( $export_notice ) :
+		$exported = $export_notice['exported'];
+		$skipped  = $export_notice['skipped'];
+	?>
+		<div class="notice notice-success is-dismissible">
+			<p>
+				<?php
+				echo esc_html(
+					sprintf(
+						/* translators: %d: count of exported collaborators */
+						_n( 'Exported %d collaborator.', 'Exported %d collaborators.', $exported, 'ecfi-cf-workflow' ),
+						$exported
+					)
+				);
+				if ( $skipped > 0 ) {
+					echo ' ';
+					echo esc_html(
+						sprintf(
+							/* translators: %d: count of skipped collaborators */
+							_n( '%d skipped — missing email address.', '%d skipped — missing email address.', $skipped, 'ecfi-cf-workflow' ),
+							$skipped
+						)
+					);
+				}
+				?>
+			</p>
+		</div>
+
+		<a id="ecfi-auto-dl" href="<?php echo esc_url( $export_notice['dl_url'] ); ?>" style="display:none;" aria-hidden="true"></a>
+		<script>
+		( function () {
+			var link = document.getElementById( 'ecfi-auto-dl' );
+			if ( link ) { setTimeout( function () { link.click(); }, 300 ); }
+		}() );
+		</script>
+	<?php endif; ?>
+
+	<p style="margin: 12px 0;">
+		<a href="<?php echo esc_url( $export_all_url ); ?>" class="button">
+			<?php esc_html_e( 'Export all for mail merge', 'ecfi-cf-workflow' ); ?>
+		</a>
+	</p>
 
 	<form method="post">
 		<input type="hidden" name="page" value="ecfi-cfw-collaborators">
