@@ -2,28 +2,36 @@
 ( function () {
 	'use strict';
 
-	var cfg         = window.ecfiTable;
-	var currentPage = 1;
-	var currentPP   = parseInt( localStorage.getItem( 'ecfi_per_page' ) || cfg.defaultPerPage, 10 );
-	var currentSrch = '';
-	var dirtyRows   = {};
-	var searchTimer = null;
+	var cfg          = window.ecfiTable;
+	var currentPage  = 1;
+	var currentPP    = parseInt( localStorage.getItem( 'ecfi_per_page' ) || cfg.defaultPerPage, 10 );
+	var currentSrch  = '';
+	var dirtyRows    = {};
+	var dirtyNames   = {}; // foundation_id -> post_title, populated for every rendered row (survives paging away).
+	var batchRunning = false;
+	var searchTimer  = null;
 
 	// DOM refs — set in init().
 	var tableBody;
 	var paginTop;
 	var paginBot;
 	var tableStatus;
+	var submitAllBtn;
 
 	// -------------------------------------------------------------------------
 	// Bootstrap
 	// -------------------------------------------------------------------------
 
 	function init() {
-		tableBody   = document.getElementById( 'ecfi-table-body' );
-		paginTop    = document.getElementById( 'ecfi-pagination-top' );
-		paginBot    = document.getElementById( 'ecfi-pagination-bottom' );
-		tableStatus = document.getElementById( 'ecfi-table-status' );
+		tableBody     = document.getElementById( 'ecfi-table-body' );
+		paginTop      = document.getElementById( 'ecfi-pagination-top' );
+		paginBot      = document.getElementById( 'ecfi-pagination-bottom' );
+		tableStatus   = document.getElementById( 'ecfi-table-status' );
+		submitAllBtn  = document.getElementById( 'ecfi-submit-all-btn' );
+
+		if ( submitAllBtn ) {
+			submitAllBtn.addEventListener( 'click', onSubmitAllClick );
+		}
 
 		// View preference.
 		var savedView = localStorage.getItem( 'ecfi_view_preference' ) || 'table';
@@ -52,7 +60,7 @@
 			searchInput.addEventListener( 'input', function () {
 				clearTimeout( searchTimer );
 				searchTimer = setTimeout( function () {
-					if ( ! isTableActive() ) return;
+					if ( ! isTableActive() || batchRunning ) return;
 					currentSrch = searchInput.value.trim();
 					currentPage = 1;
 					fetchPage();
@@ -115,6 +123,7 @@
 	}
 
 	function changePerPage( size ) {
+		if ( batchRunning ) return;
 		if ( [ 25, 50, 100 ].indexOf( size ) === -1 ) return;
 		if ( Object.keys( dirtyRows ).length > 0 ) {
 			if ( ! confirm( cfg.strings.unsavedWarning ) ) return;
@@ -153,6 +162,7 @@
 				if ( json.success ) {
 					renderRows( json.data );
 					renderPagination( json.data );
+					updateSubmitAllButton();
 				} else {
 					showError( ( json.data && json.data.message ) || cfg.strings.submitError );
 				}
@@ -184,6 +194,7 @@
 		data.rows.forEach( function ( row, idx ) {
 			var tr = document.createElement( 'tr' );
 			tr.dataset.foundationId = row.foundation_id;
+			dirtyNames[ row.foundation_id ] = row.post_title || '';
 			if ( dirtyRows[ row.foundation_id ] ) {
 				tr.classList.add( 'ecfi-row-dirty' );
 			}
@@ -269,7 +280,7 @@
 
 			var submitBtn = document.createElement( 'button' );
 			submitBtn.className = 'ecfi-submit-btn';
-			submitBtn.disabled  = ! ( dirtyRows[ row.foundation_id ] && Object.keys( dirtyRows[ row.foundation_id ] ).length );
+			submitBtn.disabled  = batchRunning || ! ( dirtyRows[ row.foundation_id ] && Object.keys( dirtyRows[ row.foundation_id ] ).length );
 			submitBtn.textContent = 'Submit';
 
 			var fullLink = document.createElement( 'a' );
@@ -336,6 +347,86 @@
 				}
 			}
 		}
+
+		updateSubmitAllButton();
+	}
+
+	// -------------------------------------------------------------------------
+	// Submit All button state
+	// -------------------------------------------------------------------------
+
+	function updateSubmitAllButton() {
+		if ( ! submitAllBtn ) return;
+
+		var count = Object.keys( dirtyRows ).length;
+		submitAllBtn.disabled = batchRunning || count === 0;
+		submitAllBtn.textContent = count > 0
+			? cfg.strings.submitAllLabel + ' (' + count + ' row' + ( count !== 1 ? 's' : '' ) + ')'
+			: cfg.strings.submitAllLabel;
+	}
+
+	// -------------------------------------------------------------------------
+	// Shared result handling — used by both single-row submit and the bulk loop
+	// -------------------------------------------------------------------------
+
+	/**
+	 * Applies one ajax_submit_table_row() response to client state: updates
+	 * dirtyRows/dirtyNames precisely per the 4-status contract, and updates the
+	 * row's DOM (dirty class, submit button, input data-original) when that row
+	 * is on the currently-rendered page ( tr !== null ). Returns a normalized
+	 * result object for the caller (single-row UI feedback, or bulk summary).
+	 *
+	 * @param {string}      foundId Foundation ID (string form, matches dirtyRows keys).
+	 * @param {HTMLElement|null} tr  The row's <tr>, or null if not on the current page.
+	 * @param {Object}      json    The parsed AJAX response body ({success, data}).
+	 * @return {Object} {status, fieldCount, rejected, message}
+	 */
+	function applySubmitResult( foundId, tr, json ) {
+		var data       = json.data || {};
+		var status     = data.status || ( json.success ? 'success' : 'error' );
+		var fieldCount = data.field_count || 0;
+		var rejected   = data.rejected || [];
+		var message    = data.message || '';
+
+		var rejectedFieldNames = rejected.map( function ( r ) { return r.field; } );
+
+		if ( 'success' === status || 'no_changes' === status ) {
+			delete dirtyRows[ foundId ];
+			if ( tr ) {
+				tr.classList.remove( 'ecfi-row-dirty' );
+				tr.querySelectorAll( '[data-field-name]' ).forEach( function ( inp ) {
+					inp.dataset.original = inp.value;
+				} );
+			}
+		} else if ( 'partial' === status ) {
+			if ( dirtyRows[ foundId ] ) {
+				Object.keys( dirtyRows[ foundId ] ).forEach( function ( fieldName ) {
+					if ( rejectedFieldNames.indexOf( fieldName ) === -1 ) {
+						delete dirtyRows[ foundId ][ fieldName ];
+						if ( tr ) {
+							var inp = tr.querySelector( '[data-field-name="' + fieldName + '"]' );
+							if ( inp ) inp.dataset.original = inp.value;
+						}
+					}
+				} );
+				if ( Object.keys( dirtyRows[ foundId ] ).length === 0 ) {
+					delete dirtyRows[ foundId ];
+				}
+			}
+			if ( tr ) {
+				tr.classList.toggle( 'ecfi-row-dirty', !! dirtyRows[ foundId ] );
+			}
+		}
+		// 'error' — leave dirtyRows[foundId] and the DOM entirely untouched.
+
+		if ( tr ) {
+			var btn = tr.querySelector( '.ecfi-submit-btn' );
+			if ( btn ) btn.disabled = batchRunning || ! dirtyRows[ foundId ];
+		}
+
+		updateSubmitAllButton();
+
+		return { status: status, fieldCount: fieldCount, rejected: rejected, message: message };
 	}
 
 	// -------------------------------------------------------------------------
@@ -343,6 +434,7 @@
 	// -------------------------------------------------------------------------
 
 	function onTableClick( e ) {
+		if ( batchRunning ) return;
 		var btn = e.target.closest( '.ecfi-submit-btn' );
 		if ( ! btn || btn.disabled ) return;
 		var tr = btn.closest( 'tr' );
@@ -371,30 +463,21 @@
 		} )
 			.then( function ( r ) { return r.json(); } )
 			.then( function ( json ) {
-				if ( json.success ) {
-					// Update data-original so the row is no longer dirty.
-					delete dirtyRows[ foundId ];
-					tr.classList.remove( 'ecfi-row-dirty' );
-					tr.querySelectorAll( '[data-field-name]' ).forEach( function ( inp ) {
-						inp.dataset.original = inp.value;
-					} );
-					btn.disabled    = true;
+				var result = applySubmitResult( foundId, tr, json );
+
+				if ( 'success' === result.status ) {
 					btn.textContent = '✓';  // ✓
 					setTimeout( function () { btn.textContent = 'Submit'; }, 2000 );
-					showSuccess( ( json.data && json.data.message ) || cfg.strings.submitSuccess );
+					showSuccess( result.message || cfg.strings.submitSuccess );
+				} else if ( 'no_changes' === result.status ) {
+					btn.textContent = 'Submit';
+					showSuccess( cfg.strings.noChanges );
+				} else if ( 'partial' === result.status ) {
+					btn.textContent = 'Submit';
+					showWarning( result.message, result.rejected );
 				} else {
-					var msg = ( json.data && json.data.message ) || cfg.strings.submitError;
-					if ( msg === 'No changes detected.' ) {
-						delete dirtyRows[ foundId ];
-						tr.classList.remove( 'ecfi-row-dirty' );
-						showSuccess( cfg.strings.noChanges );
-						btn.disabled    = true;
-						btn.textContent = 'Submit';
-					} else {
-						showError( msg );
-						btn.disabled    = false;
-						btn.textContent = 'Submit';
-					}
+					btn.textContent = 'Submit';
+					showError( result.message || cfg.strings.submitError );
 				}
 			} )
 			.catch( function () {
@@ -402,6 +485,184 @@
 				btn.disabled    = false;
 				btn.textContent = 'Submit';
 			} );
+	}
+
+	// -------------------------------------------------------------------------
+	// Submit all changes (bulk)
+	// -------------------------------------------------------------------------
+
+	function setBatchControlsDisabled( disabled ) {
+		if ( submitAllBtn ) submitAllBtn.disabled = disabled || Object.keys( dirtyRows ).length === 0;
+
+		document.querySelectorAll( '.ecfi-submit-btn' ).forEach( function ( btn ) {
+			var tr = btn.closest( 'tr' );
+			var foundId = tr ? tr.dataset.foundationId : null;
+			btn.disabled = disabled || ! ( foundId && dirtyRows[ foundId ] );
+		} );
+
+		document.querySelectorAll( '.ecfi-page-btn, .ecfi-per-page-btn, .ecfi-view-btn' ).forEach( function ( btn ) {
+			btn.disabled = disabled;
+		} );
+
+		var searchInput = document.getElementById( 'ecfi-search' );
+		if ( searchInput ) searchInput.disabled = disabled;
+	}
+
+	function onSubmitAllClick() {
+		if ( batchRunning ) return;
+
+		var ids = Object.keys( dirtyRows );
+		if ( ids.length === 0 ) return;
+
+		var names = ids.map( function ( id ) { return dirtyNames[ id ] || ( 'Foundation #' + id ); } );
+		var confirmMsg = ( cfg.strings.submitAllConfirm || 'Submit changes for %d foundation(s)?' )
+			.replace( '%d', ids.length ) + '\n\n' + names.join( '\n' );
+
+		if ( ! window.confirm( confirmMsg ) ) return;
+
+		runBulkSubmit( ids );
+	}
+
+	function runBulkSubmit( ids ) {
+		batchRunning = true;
+		setBatchControlsDisabled( true );
+
+		var results = [];
+		var total   = ids.length;
+		var i       = 0;
+
+		function next() {
+			if ( i >= total ) {
+				finishBulkSubmit( results );
+				return;
+			}
+
+			var foundId = ids[ i ];
+			i++;
+
+			showProgress(
+				( cfg.strings.submittingProgress || 'Submitting %current% of %total%…' )
+					.replace( '%current%', i )
+					.replace( '%total%', total )
+			);
+
+			var tr     = tableBody ? tableBody.querySelector( '[data-foundation-id="' + foundId + '"]' ) : null;
+			var fields = dirtyRows[ foundId ] || {};
+
+			var params = new URLSearchParams( {
+				action:        'ecfi_cfw_submit_table_row',
+				nonce:         cfg.nonce,
+				token:         cfg.token,
+				foundation_id: foundId,
+				fields:        JSON.stringify( fields ),
+				bulk:          '1',
+			} );
+
+			fetch( cfg.ajaxUrl, {
+				method:  'POST',
+				headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+				body:    params.toString(),
+			} )
+				.then( function ( r ) { return r.json(); } )
+				.then( function ( json ) {
+					var result = applySubmitResult( foundId, tr, json );
+					results.push( {
+						foundationId: foundId,
+						name:         dirtyNames[ foundId ] || ( 'Foundation #' + foundId ),
+						status:       result.status,
+						fieldCount:   result.fieldCount,
+						rejected:     result.rejected,
+					} );
+				} )
+				.catch( function () {
+					results.push( {
+						foundationId: foundId,
+						name:         dirtyNames[ foundId ] || ( 'Foundation #' + foundId ),
+						status:       'error',
+						fieldCount:   0,
+						rejected:     [],
+					} );
+				} )
+				.then( next );
+		}
+
+		next();
+	}
+
+	function finishBulkSubmit( results ) {
+		// Consolidated notification — best-effort, never blocks or retries the batch.
+		var toNotify = results.filter( function ( r ) {
+			return ( 'success' === r.status || 'partial' === r.status ) && r.fieldCount > 0;
+		} );
+
+		var notifyPromise;
+		if ( toNotify.length > 0 ) {
+			var params = new URLSearchParams( {
+				action:      'ecfi_cfw_submit_bulk_notify',
+				nonce:       cfg.nonce,
+				token:       cfg.token,
+				foundations: JSON.stringify( toNotify.map( function ( r ) {
+					return { foundation_id: r.foundationId, field_count: r.fieldCount };
+				} ) ),
+			} );
+
+			notifyPromise = fetch( cfg.ajaxUrl, {
+				method:  'POST',
+				headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+				body:    params.toString(),
+			} )
+				.then( function ( r ) { return r.json(); } )
+				.then( function ( json ) { return !! ( json.success && json.data && json.data.sent ); } )
+				.catch( function () { return false; } );
+		} else {
+			notifyPromise = Promise.resolve( true ); // Nothing to notify — not a failure.
+		}
+
+		notifyPromise.then( function ( notifySucceeded ) {
+			renderBulkSummary( results, toNotify.length > 0 && ! notifySucceeded );
+			batchRunning = false;
+			setBatchControlsDisabled( false );
+			updateSubmitAllButton();
+		} );
+	}
+
+	function renderBulkSummary( results, notifyFailed ) {
+		var succeeded = results.filter( function ( r ) { return 'success' === r.status; } ).length;
+		var noChanges = results.filter( function ( r ) { return 'no_changes' === r.status; } ).length;
+		var partial   = results.filter( function ( r ) { return 'partial' === r.status; } );
+		var errored   = results.filter( function ( r ) { return 'error' === r.status; } );
+
+		var parts = [];
+		parts.push(
+			'Submitted ' + succeeded + ' of ' + results.length + ' foundation' + ( results.length !== 1 ? 's' : '' ) + ' successfully.'
+		);
+		if ( noChanges > 0 ) {
+			parts.push( noChanges + ' had no changes to submit.' );
+		}
+		if ( partial.length > 0 ) {
+			parts.push( partial.length + ' had a field rejected (see below) and need' + ( partial.length === 1 ? 's' : '' ) + ' your attention.' );
+		}
+		if ( errored.length > 0 ) {
+			parts.push( errored.length + ' failed to save and need' + ( errored.length === 1 ? 's' : '' ) + ' to be retried.' );
+		}
+		if ( notifyFailed ) {
+			parts.push( cfg.strings.bulkNotifyFailed || 'Changes were saved, but the summary notification email may not have been sent.' );
+		}
+
+		var issues = [];
+		partial.forEach( function ( r ) {
+			var reasons = r.rejected.map( function ( f ) { return f.message || f.label; } ).join( '; ' );
+			issues.push( { message: r.name + ': ' + reasons } );
+		} );
+		errored.forEach( function ( r ) {
+			issues.push( { message: r.name + ': did not save — please try again.' } );
+		} );
+
+		if ( partial.length > 0 || errored.length > 0 ) {
+			showWarning( parts.join( ' ' ), issues );
+		} else {
+			showSuccess( parts.join( ' ' ) );
+		}
 	}
 
 	// -------------------------------------------------------------------------
@@ -415,6 +676,7 @@
 
 		document.querySelectorAll( '.ecfi-page-btn' ).forEach( function ( btn ) {
 			btn.addEventListener( 'click', function () {
+				if ( batchRunning ) return;
 				var newPage = parseInt( btn.dataset.page, 10 );
 				if ( Object.keys( dirtyRows ).length > 0 ) {
 					if ( ! confirm( cfg.strings.unsavedWarning ) ) return;
@@ -464,6 +726,25 @@
 	function showError( msg ) {
 		if ( ! tableStatus ) return;
 		tableStatus.innerHTML = '<div class="ecfi-notice ecfi-notice-error">' + escHtml( msg ) + '</div>';
+	}
+
+	function showWarning( msg, rejectedList ) {
+		if ( ! tableStatus ) return;
+		var html = '<div class="ecfi-notice ecfi-notice-warning">' + escHtml( msg );
+		if ( rejectedList && rejectedList.length ) {
+			html += '<ul class="ecfi-bulk-summary-list">';
+			rejectedList.forEach( function ( r ) {
+				html += '<li>' + escHtml( r.message || r.label ) + '</li>';
+			} );
+			html += '</ul>';
+		}
+		html += '</div>';
+		tableStatus.innerHTML = html;
+	}
+
+	function showProgress( msg ) {
+		if ( ! tableStatus ) return;
+		tableStatus.innerHTML = '<div class="ecfi-notice ecfi-notice-progress">' + escHtml( msg ) + '</div>';
 	}
 
 	// -------------------------------------------------------------------------

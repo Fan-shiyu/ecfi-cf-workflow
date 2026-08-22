@@ -281,6 +281,14 @@ class ECFI_CFW_Public {
 			array( '%s', '%s', '%d', '%s', '%s', '%d', '%s', '%s' )
 		);
 
+		ECFI_CFW_Mailer::send_submission_notification(
+			(int) $collaborator->id,
+			$foundation_id,
+			$submission_id,
+			$inserted_count,
+			false
+		);
+
 		// PRG: redirect to landing page with success flag.
 		wp_redirect( home_url( '/' ) . '?ecfi_token=' . rawurlencode( $token ) . '&ecfi_submitted=1' );
 		exit;
