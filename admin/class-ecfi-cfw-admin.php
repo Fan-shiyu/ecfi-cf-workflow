@@ -49,6 +49,12 @@ class ECFI_CFW_Admin {
 		add_action( 'admin_menu', array( $this, 'register_menus' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_assets' ) );
 		add_action( 'add_meta_boxes', array( $this, 'register_metaboxes' ) );
+
+		// Registers its own hooks (restrict_manage_posts / load-edit.php) —
+		// unlike the other admin controllers above, these must be wired up
+		// unconditionally on every admin request, not lazily per-screen, since
+		// restrict_manage_posts fires for every post type's list screen.
+		new ECFI_CFW_Foundations_Export();
 	}
 
 	/**

@@ -36,6 +36,7 @@ require_once ECFI_CF_WORKFLOW_DIR . 'admin/class-ecfi-cfw-review-page.php';
 require_once ECFI_CF_WORKFLOW_DIR . 'admin/class-ecfi-cfw-audit-log-page.php';
 require_once ECFI_CF_WORKFLOW_DIR . 'admin/class-ecfi-cfw-pending-changes-list-table.php';
 require_once ECFI_CF_WORKFLOW_DIR . 'admin/class-ecfi-cfw-export.php';
+require_once ECFI_CF_WORKFLOW_DIR . 'admin/class-ecfi-cfw-foundations-export.php';
 require_once ECFI_CF_WORKFLOW_DIR . 'admin/class-ecfi-cfw-collaborators-page.php';
 require_once ECFI_CF_WORKFLOW_DIR . 'admin/class-ecfi-cfw-collaborators-list-table.php';
 require_once ECFI_CF_WORKFLOW_DIR . 'admin/class-ecfi-cfw-assignment-ajax.php';
