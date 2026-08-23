@@ -192,6 +192,15 @@ class ECFI_CFW_Export {
 			'Comments ECFI',
 			'Email',
 		);
+
+		// One header per active custom field, computed fresh on every export
+		// run (not cached) so newly-added or soft-deleted fields are always
+		// reflected — same ordered list the per-row filter callback below
+		// uses, so headers and values can never drift out of sync.
+		foreach ( ECFI_CFW_Field_Registry::get_custom_fields() as $custom_field ) {
+			$headers[] = $custom_field['label'];
+		}
+
 		$sheet->fromArray( $headers, null, 'A1' );
 
 		$posts = get_posts(
@@ -275,12 +284,10 @@ class ECFI_CFW_Export {
 			);
 
 			/**
-			 * Extension seam for Item 9 (dynamic custom fields, not yet built).
-			 * Currently always returns an empty array — a no-op, changes nothing
-			 * about today's output. When Item 9's field-storage mechanism exists,
-			 * it should hook into this filter to append its own column values
-			 * here (and keep the same column count/order on every row) rather
-			 * than this export needing to be modified again.
+			 * Extension seam for Item 9's dynamic custom fields. Hooked in
+			 * ecfi-cf-workflow.php to ECFI_CFW_Export::get_custom_field_columns(),
+			 * which appends one value per active custom field, in the same
+			 * order as the headers appended above.
 			 *
 			 * @param array $extra_columns Column values to append, in display order.
 			 * @param int   $foundation_post_id
@@ -293,6 +300,27 @@ class ECFI_CFW_Export {
 		$sheet->fromArray( $rows, null, 'A2' );
 
 		return count( $rows );
+	}
+
+	/**
+	 * Filter callback for `ecfi_cfw_export_additional_columns` (Item 9) —
+	 * appends one value per active custom field, in the same order as the
+	 * headers appended in build_community_foundations_sheet(), keyed by
+	 * ECFI_CFW_Field_Registry::get_custom_fields() so the two can never
+	 * drift out of sync. A foundation with no stored value for a given
+	 * field gets a genuinely blank cell (get_value() already returns '')
+	 * rather than an error or placeholder.
+	 *
+	 * @param array $columns       Existing column values (empty by default).
+	 * @param int   $foundation_id Community-foundation post ID.
+	 * @return array
+	 */
+	public static function get_custom_field_columns( array $columns, int $foundation_id ): array {
+		foreach ( ECFI_CFW_Field_Registry::get_custom_fields() as $field ) {
+			$columns[] = ECFI_CFW_Custom_Field_Value::get_value( $foundation_id, $field['name'] );
+		}
+
+		return $columns;
 	}
 
 	/**

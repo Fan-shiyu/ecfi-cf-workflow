@@ -20,24 +20,24 @@ $form_action      = esc_url(
 	home_url( '/' ) . '?ecfi_token=' . rawurlencode( $token ) . '&ecfi_foundation=' . $foundation_id
 );
 
-// ── Load current ACF values ───────────────────────────────────────────────────
-$acf = array(
-	'cf_official_name'   => (string) get_field( 'cf_official_name',   $foundation_id ),
-	'cf_name_in_english' => (string) get_field( 'cf_name_in_english', $foundation_id ),
-	'year_of_foundation' => (string) get_field( 'year_of_foundation', $foundation_id ),
-	'cf_street_address'  => (string) get_field( 'cf_street_address',  $foundation_id ),
-	'cf_address_extra'   => (string) get_field( 'cf_address_extra',   $foundation_id ),
-	'cf_postal_code'     => (string) get_field( 'cf_postal_code',     $foundation_id ),
-	'cf_city'            => (string) get_field( 'cf_city',            $foundation_id ),
-	'contact_email'      => (string) get_field( 'contact_email',      $foundation_id ),
-	'cf_website'         => (string) get_field( 'cf_website',         $foundation_id ),
-	'cf_facebook'        => (string) get_field( 'cf_facebook',        $foundation_id ),
-	'cf_linkedin'        => (string) get_field( 'cf_linkedin',        $foundation_id ),
-	'cf_x'               => (string) get_field( 'cf_x',              $foundation_id ),
-	'cf_youtube'         => (string) get_field( 'cf_youtube',         $foundation_id ),
-	'cf_instagram'       => (string) get_field( 'cf_instagram',       $foundation_id ),
-	'vk'                 => (string) get_field( 'vk',                 $foundation_id ),
-);
+// ── Load current field values from the shared registry ───────────────────────
+$registry_fields = ECFI_CFW_Field_Registry::get_fields();
+
+$acf = array();
+foreach ( $registry_fields as $field ) {
+	if ( 'acf' === $field['type'] ) {
+		$acf[ $field['name'] ] = (string) get_field( $field['name'], $foundation_id );
+	}
+}
+
+// Custom field current values are merged into the same $acf array (not a
+// separate one) so the existing $render_field call site below needs no
+// branching on where $current comes from.
+foreach ( $registry_fields as $field ) {
+	if ( 'custom' === $field['type'] ) {
+		$acf[ $field['name'] ] = ECFI_CFW_Custom_Field_Value::get_value( $foundation_id, $field['name'] );
+	}
+}
 
 // ── Load taxonomy values ──────────────────────────────────────────────────────
 $org_type_terms   = wp_get_object_terms( $foundation_id, 'organisation-type',   array( 'fields' => 'slugs' ) );
@@ -205,6 +205,70 @@ $org_status_all = get_terms( array( 'taxonomy' => 'organisation-status', 'hide_e
 
 		.ecfi-submit-btn:hover { background: #481350; }
 
+		/* Status-definition help icon + tooltip (Organisation Status only) */
+		.ecfi-help-wrap {
+			position: relative;
+			display: inline-block;
+			margin-left: 6px;
+			vertical-align: middle;
+		}
+
+		.ecfi-help-icon {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 17px;
+			height: 17px;
+			border-radius: 50%;
+			border: 1px solid #999;
+			background: #fff;
+			color: #666;
+			font-size: 11px;
+			font-family: inherit;
+			line-height: 1;
+			cursor: pointer;
+			padding: 0;
+		}
+
+		.ecfi-help-icon:hover,
+		.ecfi-help-icon:focus {
+			border-color: #5B1864;
+			color: #5B1864;
+		}
+
+		.ecfi-help-tooltip {
+			display: none;
+			position: absolute;
+			z-index: 20;
+			top: 24px;
+			left: 0;
+			width: 280px;
+			max-width: 80vw;
+			background: #fff;
+			border: 1px solid #d8cad9;
+			border-radius: 4px;
+			box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15);
+			padding: 12px 14px;
+			font-size: 12px;
+			font-weight: normal;
+			line-height: 1.5;
+			color: #333;
+			white-space: normal;
+		}
+
+		.ecfi-help-tooltip p {
+			margin: 0 0 8px;
+		}
+
+		.ecfi-help-tooltip p:last-child {
+			margin-bottom: 0;
+		}
+
+		.ecfi-help-wrap:hover .ecfi-help-tooltip,
+		.ecfi-help-wrap:focus-within .ecfi-help-tooltip {
+			display: block;
+		}
+
 		.ecfi-submit-help {
 			font-size: 13px;
 			color: #888;
@@ -294,15 +358,22 @@ $org_status_all = get_terms( array( 'taxonomy' => 'organisation-status', 'hide_e
 		/**
 		 * Helper: render a taxonomy select dropdown.
 		 *
-		 * @param string   $name    Taxonomy slug (also input name attribute).
-		 * @param string   $label   Human-readable label.
-		 * @param string   $current Currently assigned term slug.
+		 * @param string   $name      Taxonomy slug (also input name attribute).
+		 * @param string   $label     Human-readable label.
+		 * @param string   $current   Currently assigned term slug.
 		 * @param WP_Term[]|WP_Error $terms All available terms.
+		 * @param string   $help_html Optional trusted, pre-escaped HTML fragment
+		 *                            (e.g. a status-definitions tooltip) shown
+		 *                            next to the label. Never derived from user
+		 *                            input — only ever a hardcoded call-site value.
 		 */
-		$render_select = static function ( string $name, string $label, string $current, $terms ) {
+		$render_select = static function ( string $name, string $label, string $current, $terms, string $help_html = '' ) {
 			?>
 			<div class="ecfi-field">
-				<label for="ecfi-field-<?php echo esc_attr( $name ); ?>"><?php echo esc_html( $label ); ?></label>
+				<label for="ecfi-field-<?php echo esc_attr( $name ); ?>">
+					<?php echo esc_html( $label ); ?>
+					<?php echo $help_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+				</label>
 				<select id="ecfi-field-<?php echo esc_attr( $name ); ?>" name="<?php echo esc_attr( $name ); ?>">
 					<option value=""><?php esc_html_e( '— Select —', 'ecfi-cf-workflow' ); ?></option>
 					<?php if ( ! is_wp_error( $terms ) && ! empty( $terms ) ) : ?>
@@ -330,43 +401,109 @@ $org_status_all = get_terms( array( 'taxonomy' => 'organisation-status', 'hide_e
 			</div>
 			<?php
 		};
+
+		/**
+		 * Helper: render a select dropdown from a flat array of plain string
+		 * options (custom dropdown fields — unlike $render_select, which
+		 * needs real WP_Term objects, a custom field's options are stored
+		 * as literal strings with no separate slug/name distinction).
+		 *
+		 * @param string   $name    Custom field key (also input name attribute).
+		 * @param string   $label   Human-readable label.
+		 * @param string   $current Currently stored value.
+		 * @param string[] $options All allowed option strings for this field.
+		 */
+		$render_custom_select = static function ( string $name, string $label, string $current, array $options ) {
+			?>
+			<div class="ecfi-field">
+				<label for="ecfi-field-<?php echo esc_attr( $name ); ?>"><?php echo esc_html( $label ); ?></label>
+				<select id="ecfi-field-<?php echo esc_attr( $name ); ?>" name="<?php echo esc_attr( $name ); ?>">
+					<option value=""><?php esc_html_e( '— Select —', 'ecfi-cf-workflow' ); ?></option>
+					<?php foreach ( $options as $opt ) : ?>
+						<option
+							value="<?php echo esc_attr( $opt ); ?>"
+							<?php selected( $current, $opt ); ?>
+						><?php echo esc_html( $opt ); ?></option>
+					<?php endforeach; ?>
+				</select>
+				<?php if ( '' !== $current ) : ?>
+					<p class="ecfi-field-hint">
+						<?php
+						echo esc_html(
+							sprintf(
+								/* translators: %s: current field value */
+								__( 'Current: %s', 'ecfi-cf-workflow' ),
+								$current
+							)
+						);
+						?>
+					</p>
+				<?php endif; ?>
+			</div>
+			<?php
+		};
 		?>
 
-		<!-- ── Section 1: Basic Information ── -->
-		<section class="ecfi-form-section">
-			<h2 class="ecfi-section-heading"><?php esc_html_e( 'Basic Information', 'ecfi-cf-workflow' ); ?></h2>
-			<?php $render_field( 'cf_official_name',   __( 'Official Name',        'ecfi-cf-workflow' ), $acf['cf_official_name'] ); ?>
-			<?php $render_field( 'cf_name_in_english', __( 'Name in English',      'ecfi-cf-workflow' ), $acf['cf_name_in_english'] ); ?>
-			<?php $render_field( 'year_of_foundation', __( 'Year of Foundation',   'ecfi-cf-workflow' ), $acf['year_of_foundation'] ); ?>
-			<?php $render_select( 'organisation-status', __( 'Organisation Status', 'ecfi-cf-workflow' ), $org_status_current, $org_status_all ); ?>
-		</section>
+		<?php
+		// HTML input type is derived from each field's sanitize type, not
+		// stored separately — reproduces today's rendering exactly (e.g.
+		// year_of_foundation stays a plain text input despite sanitize:'year').
+		// Custom number fields render as a real 'number' input.
+		$html_input_type = static function ( array $field ): string {
+			if ( 'custom' === $field['type'] && 'number' === ( $field['custom_type'] ?? '' ) ) {
+				return 'number';
+			}
+			return in_array( $field['sanitize'], array( 'email', 'url' ), true ) ? $field['sanitize'] : 'text';
+		};
 
-		<!-- ── Section 2: Location ── -->
-		<section class="ecfi-form-section">
-			<h2 class="ecfi-section-heading"><?php esc_html_e( 'Location', 'ecfi-cf-workflow' ); ?></h2>
-			<?php $render_field( 'cf_street_address', __( 'Street Address',  'ecfi-cf-workflow' ), $acf['cf_street_address'] ); ?>
-			<?php $render_field( 'cf_address_extra',  __( 'Address (Extra)', 'ecfi-cf-workflow' ), $acf['cf_address_extra'] ); ?>
-			<?php $render_field( 'cf_postal_code',    __( 'Postal Code',     'ecfi-cf-workflow' ), $acf['cf_postal_code'] ); ?>
-			<?php $render_field( 'cf_city',           __( 'City',            'ecfi-cf-workflow' ), $acf['cf_city'] ); ?>
-		</section>
+		// organisation-status is the only taxonomy field left in scope — its
+		// current value + full term list are preloaded above (not registry-
+		// driven; a set of one taxonomy field isn't worth generalizing for).
+		$taxonomy_data = array(
+			'organisation-status' => array( 'current' => $org_status_current, 'terms' => $org_status_all ),
+		);
 
-		<!-- ── Section 3: Contact & Web ── -->
-		<section class="ecfi-form-section">
-			<h2 class="ecfi-section-heading"><?php esc_html_e( 'Contact & Web', 'ecfi-cf-workflow' ); ?></h2>
-			<?php $render_field( 'contact_email', __( 'Official contact email', 'ecfi-cf-workflow' ), $acf['contact_email'], 'email' ); ?>
-			<?php $render_field( 'cf_website',    __( 'Website',       'ecfi-cf-workflow' ), $acf['cf_website'],    'url' ); ?>
-		</section>
+		// Status-definitions help icon, shown only next to Organisation Status.
+		$status_help_html = '
+			<span class="ecfi-help-wrap">
+				<button type="button" class="ecfi-help-icon" aria-label="Organisation status definitions">?</button>
+				<span class="ecfi-help-tooltip" role="tooltip">
+					<p><strong>Active CF:</strong> a community foundation that has been formally registered as a legal entity under the relevant national legislation.</p>
+					<p><strong>Potential CF:</strong> an organisation that closely follows the community foundation model or plans to adopt it and should therefore remain on our radar.</p>
+					<p><strong>Initiative:</strong> a group working towards establishing a community foundation but not yet formally registered as a legal entity.</p>
+					<p><strong>Inactive:</strong> a community foundation or initiative that is no longer operating.</p>
+				</span>
+			</span>
+		';
 
-		<!-- ── Section 4: Social Media ── -->
-		<section class="ecfi-form-section">
-			<h2 class="ecfi-section-heading"><?php esc_html_e( 'Social Media', 'ecfi-cf-workflow' ); ?></h2>
-			<?php $render_field( 'cf_facebook',  __( 'Facebook',   'ecfi-cf-workflow' ), $acf['cf_facebook'],  'url' ); ?>
-			<?php $render_field( 'cf_linkedin',  __( 'LinkedIn',   'ecfi-cf-workflow' ), $acf['cf_linkedin'],  'url' ); ?>
-			<?php $render_field( 'cf_x',         __( 'X (Twitter)', 'ecfi-cf-workflow' ), $acf['cf_x'],        'url' ); ?>
-			<?php $render_field( 'cf_youtube',   __( 'YouTube',    'ecfi-cf-workflow' ), $acf['cf_youtube'],   'url' ); ?>
-			<?php $render_field( 'cf_instagram', __( 'Instagram',  'ecfi-cf-workflow' ), $acf['cf_instagram'], 'url' ); ?>
-			<?php $render_field( 'vk',           __( 'VK',         'ecfi-cf-workflow' ), $acf['vk'],           'url' ); ?>
-		</section>
+		foreach ( array( 'Basic Information', 'Location', 'Contact & Web', 'Social Media', 'Additional Information' ) as $section ) :
+			$section_fields = array_values( array_filter( $registry_fields, static fn( $f ) => $f['section'] === $section ) );
+
+			if ( empty( $section_fields ) ) {
+				continue; // e.g. "Additional Information" when no custom fields are active.
+			}
+			?>
+			<section class="ecfi-form-section">
+				<h2 class="ecfi-section-heading"><?php echo esc_html( $section ); ?></h2>
+				<?php
+				foreach ( $section_fields as $field ) :
+					$label = __( $field['label'], 'ecfi-cf-workflow' ); // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText
+
+					if ( 'taxonomy' === $field['type'] ) :
+						$tax  = $taxonomy_data[ $field['name'] ];
+						$help = 'organisation-status' === $field['name'] ? $status_help_html : '';
+						$render_select( $field['name'], $label, $tax['current'], $tax['terms'], $help );
+					elseif ( 'custom' === $field['type'] && 'dropdown' === ( $field['custom_type'] ?? '' ) ) :
+						$render_custom_select( $field['name'], $label, $acf[ $field['name'] ], $field['options'] ?? array() );
+					else :
+						$render_field( $field['name'], $label, $acf[ $field['name'] ], $html_input_type( $field ) );
+					endif;
+				endforeach;
+				?>
+			</section>
+			<?php
+		endforeach;
+		?>
 
 		<div class="ecfi-submit-area">
 			<button type="submit" class="ecfi-submit-btn">

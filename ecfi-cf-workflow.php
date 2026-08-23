@@ -31,6 +31,8 @@ require_once ECFI_CF_WORKFLOW_DIR . 'includes/class-ecfi-cfw-audit-log.php';
 require_once ECFI_CF_WORKFLOW_DIR . 'includes/class-ecfi-cfw-mailer.php';
 require_once ECFI_CF_WORKFLOW_DIR . 'includes/class-ecfi-cfw-invitation-email.php';
 require_once ECFI_CF_WORKFLOW_DIR . 'includes/class-ecfi-cfw-assignment.php';
+require_once ECFI_CF_WORKFLOW_DIR . 'includes/class-ecfi-cfw-custom-field.php';
+require_once ECFI_CF_WORKFLOW_DIR . 'includes/class-ecfi-cfw-custom-field-value.php';
 require_once ECFI_CF_WORKFLOW_DIR . 'admin/class-ecfi-cfw-admin.php';
 require_once ECFI_CF_WORKFLOW_DIR . 'admin/class-ecfi-cfw-review-page.php';
 require_once ECFI_CF_WORKFLOW_DIR . 'admin/class-ecfi-cfw-audit-log-page.php';
@@ -39,8 +41,11 @@ require_once ECFI_CF_WORKFLOW_DIR . 'admin/class-ecfi-cfw-export.php';
 require_once ECFI_CF_WORKFLOW_DIR . 'admin/class-ecfi-cfw-foundations-export.php';
 require_once ECFI_CF_WORKFLOW_DIR . 'admin/class-ecfi-cfw-collaborators-page.php';
 require_once ECFI_CF_WORKFLOW_DIR . 'admin/class-ecfi-cfw-collaborators-list-table.php';
+require_once ECFI_CF_WORKFLOW_DIR . 'admin/class-ecfi-cfw-custom-fields-page.php';
+require_once ECFI_CF_WORKFLOW_DIR . 'admin/class-ecfi-cfw-custom-fields-list-table.php';
 require_once ECFI_CF_WORKFLOW_DIR . 'admin/class-ecfi-cfw-assignment-ajax.php';
 require_once ECFI_CF_WORKFLOW_DIR . 'includes/class-ecfi-cfw-pending-changes.php';
+require_once ECFI_CF_WORKFLOW_DIR . 'includes/class-ecfi-cfw-field-registry.php';
 require_once ECFI_CF_WORKFLOW_DIR . 'public/class-ecfi-cfw-table-controller.php';
 require_once ECFI_CF_WORKFLOW_DIR . 'public/class-ecfi-cfw-public.php';
 
@@ -71,6 +76,9 @@ add_action(
 		new ECFI_CFW_Admin();
 	}
 );
+
+// Item 9: append one export column per active custom field.
+add_filter( 'ecfi_cfw_export_additional_columns', array( 'ECFI_CFW_Export', 'get_custom_field_columns' ), 10, 2 );
 
 // Instantiate on init so query_vars filter fires before parse_request.
 add_action(

@@ -83,8 +83,50 @@
 			}
 		} );
 
+		// Status-definition tooltip (Org Status column header) — fixed to
+		// escape the table wrapper's scroll clipping, positioned in JS.
+		setupHelpTooltips();
+
 		// Initial data fetch.
 		fetchPage();
+	}
+
+	// -------------------------------------------------------------------------
+	// Status-definition tooltip (Org Status column header)
+	// -------------------------------------------------------------------------
+
+	/**
+	 * The tooltip is CSS `position: fixed` (see table-view.css) so it isn't
+	 * clipped by the table wrapper's `overflow: auto` — but fixed elements
+	 * still need real on-screen coordinates, which only JS can compute. This
+	 * runs once at init (the header markup is static, never re-rendered by
+	 * fetchPage()), positioning the tooltip from the help icon's actual
+	 * bounding rect just as it's about to become visible.
+	 */
+	function setupHelpTooltips() {
+		document.querySelectorAll( '.ecfi-thead-cols .ecfi-help-wrap' ).forEach( function ( wrap ) {
+			var icon    = wrap.querySelector( '.ecfi-help-icon' );
+			var tooltip = wrap.querySelector( '.ecfi-help-tooltip' );
+
+			if ( ! icon || ! tooltip ) return;
+
+			function position() {
+				var rect    = icon.getBoundingClientRect();
+				var top     = rect.bottom + 6;
+				var left    = rect.left;
+				var maxLeft = window.innerWidth - tooltip.offsetWidth - 8;
+
+				if ( left > maxLeft ) {
+					left = Math.max( 8, maxLeft );
+				}
+
+				tooltip.style.top  = top + 'px';
+				tooltip.style.left = left + 'px';
+			}
+
+			icon.addEventListener( 'mouseenter', position );
+			icon.addEventListener( 'focus', position );
+		} );
 	}
 
 	// -------------------------------------------------------------------------
@@ -184,7 +226,7 @@
 			var emptyTr = document.createElement( 'tr' );
 			emptyTr.className = 'ecfi-loading-row';
 			var emptyTd = document.createElement( 'td' );
-			emptyTd.colSpan = 20;
+			emptyTd.colSpan = cfg.totalColumns;
 			emptyTd.textContent = cfg.strings.noResults;
 			emptyTr.appendChild( emptyTd );
 			tableBody.appendChild( emptyTr );
@@ -247,6 +289,14 @@
 					input = document.createElement( 'input' );
 					input.type  = field.input || 'text';
 					input.value = currentVal;
+				}
+
+				// Custom text fields get a soft CSS truncate + a title
+				// tooltip showing the full value — presentational only,
+				// the full value is still always stored/submitted.
+				if ( field.truncate ) {
+					input.classList.add( 'ecfi-truncate' );
+					input.title = currentVal;
 				}
 
 				var originalVal = ( row.fields && row.fields[ field.name ] ) || '';
@@ -326,6 +376,12 @@
 
 		var rowDirty = Object.keys( dirtyRows[ foundId ] ).length > 0;
 		if ( ! rowDirty ) delete dirtyRows[ foundId ];
+
+		// Keep the truncate tooltip showing the current (possibly edited)
+		// full value, not the stale original.
+		if ( input.classList.contains( 'ecfi-truncate' ) ) {
+			input.title = newVal;
+		}
 
 		var tr = input.closest( 'tr' );
 		if ( tr ) {
@@ -731,7 +787,7 @@
 
 	function showLoading() {
 		if ( ! tableBody ) return;
-		tableBody.innerHTML = '<tr class="ecfi-loading-row"><td colspan="20">' +
+		tableBody.innerHTML = '<tr class="ecfi-loading-row"><td colspan="' + cfg.totalColumns + '">' +
 			escHtml( cfg.strings.loading ) + '</td></tr>';
 	}
 

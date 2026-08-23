@@ -20,6 +20,13 @@ class ECFI_CFW_Admin {
 	private string $collaborators_hook = '';
 
 	/**
+	 * Hook suffix returned by add_submenu_page() for the Manage Custom Fields screen.
+	 *
+	 * @var string
+	 */
+	private string $custom_fields_hook = '';
+
+	/**
 	 * Hook suffix returned by add_submenu_page() for the Review Changes screen.
 	 *
 	 * @var string
@@ -101,6 +108,16 @@ class ECFI_CFW_Admin {
 			array( $this, 'render_collaborators_page' )
 		);
 		add_action( 'load-' . $this->collaborators_hook, array( $this, 'handle_collaborators_actions' ) );
+
+		$this->custom_fields_hook = add_submenu_page(
+			'ecfi-cfw',
+			__( 'Manage Custom Fields', 'ecfi-cf-workflow' ),
+			__( 'Custom Fields', 'ecfi-cf-workflow' ),
+			'manage_options',
+			'ecfi-cfw-custom-fields',
+			array( $this, 'render_custom_fields_page' )
+		);
+		add_action( 'load-' . $this->custom_fields_hook, array( $this, 'handle_custom_fields_actions' ) );
 	}
 
 	/**
@@ -149,6 +166,24 @@ class ECFI_CFW_Admin {
 	}
 
 	/**
+	 * Instantiates the custom fields page controller and renders it.
+	 *
+	 * @return void
+	 */
+	public function render_custom_fields_page(): void {
+		( new ECFI_CFW_Custom_Fields_Page() )->render();
+	}
+
+	/**
+	 * Handles Manage Custom Fields POST actions before the admin header is sent.
+	 *
+	 * @return void
+	 */
+	public function handle_custom_fields_actions(): void {
+		( new ECFI_CFW_Custom_Fields_Page() )->handle_early_post();
+	}
+
+	/**
 	 * Registers the Change History metabox on the community-foundation edit screen.
 	 *
 	 * @return void
@@ -187,7 +222,9 @@ class ECFI_CFW_Admin {
 			&& in_array( $hook, array( 'post.php', 'post-new.php' ), true )
 			&& 'community-foundation' === ( $screen->post_type ?? '' );
 
-		if ( ! $is_cf_edit && ! in_array( $hook, array( $this->collaborators_hook, $this->review_hook, $this->audit_log_hook ), true ) ) {
+		$plugin_hooks = array( $this->collaborators_hook, $this->review_hook, $this->audit_log_hook, $this->custom_fields_hook );
+
+		if ( ! $is_cf_edit && ! in_array( $hook, $plugin_hooks, true ) ) {
 			return;
 		}
 
