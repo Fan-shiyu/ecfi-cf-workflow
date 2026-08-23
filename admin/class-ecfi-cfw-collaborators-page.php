@@ -131,8 +131,8 @@ class ECFI_CFW_Collaborators_Page {
 		check_admin_referer( 'ecfi_cfw_collaborator_form' );
 
 		$id        = absint( $_POST['collaborator_id'] ?? 0 );
-		$name      = sanitize_text_field( $_POST['name'] ?? '' );
-		$email_raw = trim( (string) ( $_POST['email'] ?? '' ) );
+		$name      = sanitize_text_field( wp_unslash( $_POST['name'] ?? '' ) );
+		$email_raw = trim( wp_unslash( (string) ( $_POST['email'] ?? '' ) ) );
 
 		if ( '' === $name || '' === $email_raw ) {
 			wp_redirect(
@@ -164,9 +164,9 @@ class ECFI_CFW_Collaborators_Page {
 		$data = array(
 			'name'              => $name,
 			'email'             => $email,
-			'position'          => sanitize_text_field( $_POST['position'] ?? '' ),
-			'organisation_name' => sanitize_text_field( $_POST['organisation_name'] ?? '' ),
-			'notes'             => sanitize_textarea_field( $_POST['notes'] ?? '' ),
+			'position'          => sanitize_text_field( wp_unslash( $_POST['position'] ?? '' ) ),
+			'organisation_name' => sanitize_text_field( wp_unslash( $_POST['organisation_name'] ?? '' ) ),
+			'notes'             => sanitize_textarea_field( wp_unslash( $_POST['notes'] ?? '' ) ),
 		);
 
 		if ( $id > 0 ) {
