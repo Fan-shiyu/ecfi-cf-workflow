@@ -94,6 +94,25 @@ class ECFI_CFW_Custom_Fields_Page {
 			exit;
 		}
 
+		// Block a label that exactly matches (case-insensitive) one of the
+		// 16 fixed fields' labels — prevents a confusing duplicate-looking
+		// field, and also protects against the label's slugified field_key
+		// colliding with a fixed field's own name (see generate_unique_field_key()).
+		$fixed_labels = array_map( 'strtolower', ECFI_CFW_Field_Registry::get_fixed_labels() );
+
+		if ( in_array( strtolower( $label ), $fixed_labels, true ) ) {
+			wp_redirect(
+				add_query_arg(
+					array(
+						'ecfi_error' => 'label_reserved',
+						'ecfi_label' => rawurlencode( $label ),
+					),
+					$this->list_url()
+				)
+			);
+			exit;
+		}
+
 		if ( $id > 0 ) {
 			$this->handle_update( $id, $label );
 		} else {
@@ -294,6 +313,12 @@ class ECFI_CFW_Custom_Fields_Page {
 	 * Generates a field_key from a label, appending _2, _3, ... on collision.
 	 * Checked against ALL rows (active + inactive) to avoid a re-created
 	 * field colliding with, or silently reusing, a soft-deleted field's key.
+	 * Also checked against the 16 fixed fields' names (ACF field names /
+	 * taxonomy slugs) — a label like "cf_website" would otherwise slugify
+	 * to the exact ACF field name "cf_website" and silently produce two
+	 * registry entries sharing one name (the label-collision check in
+	 * handle_save() only catches this when the LABEL itself matches a fixed
+	 * field's label, which "cf_website" vs. "Website" does not).
 	 *
 	 * @param string $label Field label.
 	 * @return string
@@ -305,10 +330,11 @@ class ECFI_CFW_Custom_Fields_Page {
 			$base = 'field';
 		}
 
-		$candidate = $base;
-		$suffix    = 2;
+		$fixed_names = ECFI_CFW_Field_Registry::get_fixed_names();
+		$candidate   = $base;
+		$suffix      = 2;
 
-		while ( ECFI_CFW_Custom_Field::field_key_exists( $candidate ) ) {
+		while ( ECFI_CFW_Custom_Field::field_key_exists( $candidate ) || in_array( $candidate, $fixed_names, true ) ) {
 			$candidate = $base . '_' . $suffix;
 			++$suffix;
 		}

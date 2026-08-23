@@ -45,6 +45,44 @@ $js_fields = array(
 	array( 'name' => 'cf_instagram',        'label' => 'Instagram',        'input' => 'url' ),
 	array( 'name' => 'vk',                  'label' => 'VK',               'input' => 'url' ),
 );
+
+// Append active custom fields after the fixed columns. Table View's own
+// rendering config ($js_fields) is separate from the shared field registry
+// (used by the PHP save/read logic) — this is where the two are bridged.
+$custom_fields = array_values(
+	array_filter(
+		ECFI_CFW_Field_Registry::get_fields(),
+		static fn( $f ) => 'custom' === $f['type']
+	)
+);
+
+foreach ( $custom_fields as $cf ) {
+	$entry = array(
+		'name'  => $cf['name'],
+		'label' => $cf['label'],
+		'input' => 'dropdown' === $cf['custom_type'] ? 'select' : ( 'number' === $cf['custom_type'] ? 'number' : 'text' ),
+	);
+
+	if ( 'dropdown' === $cf['custom_type'] ) {
+		$entry['options'] = array_map(
+			static fn( $opt ) => array( 'slug' => $opt, 'name' => $opt ),
+			$cf['options'] ?? array()
+		);
+	}
+
+	if ( 'text' === $cf['custom_type'] ) {
+		// Soft truncate + tooltip only — the full value is always stored
+		// and submitted regardless of display length (see table-view.js).
+		$entry['truncate'] = true;
+	}
+
+	$js_fields[] = $entry;
+}
+
+// Every physical column: sticky #, sticky Foundation name, all of $js_fields
+// (fixed + custom), and Actions. Computed rather than hardcoded so it can
+// never drift out of sync as columns are added.
+$total_columns = 2 + count( $js_fields ) + 1;
 ?>
 <div id="ecfi-table-view" style="display:none;">
 
@@ -66,6 +104,9 @@ $js_fields = array(
 					<th colspan="5" class="ecfi-th-group">Location</th>
 					<th colspan="2" class="ecfi-th-group">Contact &amp; Web</th>
 					<th colspan="6" class="ecfi-th-group">Social Media</th>
+					<?php if ( ! empty( $custom_fields ) ) : ?>
+						<th colspan="<?php echo esc_attr( count( $custom_fields ) ); ?>" class="ecfi-th-group">Additional Information</th>
+					<?php endif; ?>
 					<th colspan="1" class="ecfi-col-sticky ecfi-col-sticky-right ecfi-th-group"></th>
 				</tr>
 				<tr class="ecfi-thead-cols">
@@ -88,12 +129,15 @@ $js_fields = array(
 					<th class="ecfi-th-col">YouTube</th>
 					<th class="ecfi-th-col">Instagram</th>
 					<th class="ecfi-th-col">VK</th>
+					<?php foreach ( $custom_fields as $cf ) : ?>
+						<th class="ecfi-th-col"><?php echo esc_html( $cf['label'] ); ?></th>
+					<?php endforeach; ?>
 					<th class="ecfi-col-sticky ecfi-col-sticky-right ecfi-th-col">Actions</th>
 				</tr>
 			</thead>
 			<tbody id="ecfi-table-body">
 				<tr class="ecfi-loading-row">
-					<td colspan="21">Loading&hellip;</td>
+					<td colspan="<?php echo esc_attr( $total_columns ); ?>">Loading&hellip;</td>
 				</tr>
 			</tbody>
 		</table>
@@ -110,6 +154,7 @@ window.ecfiTable = <?php echo wp_json_encode( array(
 	'token'          => $token,
 	'defaultPerPage' => 50,
 	'countryTax'     => $country_tax,
+	'totalColumns'   => $total_columns,
 	'fields'         => $js_fields,
 	'strings'        => array(
 		'loading'             => 'Loading…',

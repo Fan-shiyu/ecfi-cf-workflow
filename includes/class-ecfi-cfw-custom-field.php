@@ -47,6 +47,28 @@ class ECFI_CFW_Custom_Field {
 	}
 
 	/**
+	 * Returns a single custom field by its field_key, or null if not found.
+	 * Used to resolve a custom field's real admin-configured label from a
+	 * raw field_key (e.g. for the rejected-field message and change-history
+	 * display), rather than falling back to a guessed label.
+	 *
+	 * @param string $field_key Field key.
+	 * @return object|null
+	 */
+	public static function get_by_key( string $field_key ): ?object {
+		global $wpdb;
+
+		$table = ECFI_CFW_Database::get_table_name( 'custom_fields' );
+
+		return $wpdb->get_row(
+			$wpdb->prepare(
+				"SELECT * FROM `{$table}` WHERE field_key = %s", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				$field_key
+			)
+		) ?: null;
+	}
+
+	/**
 	 * Checks whether a field_key is already in use, across ALL rows
 	 * (active and inactive) — a soft-deleted field's key must not be reused,
 	 * to avoid a new field colliding with orphaned stored values.

@@ -30,6 +30,15 @@ foreach ( $registry_fields as $field ) {
 	}
 }
 
+// Custom field current values are merged into the same $acf array (not a
+// separate one) so the existing $render_field call site below needs no
+// branching on where $current comes from.
+foreach ( $registry_fields as $field ) {
+	if ( 'custom' === $field['type'] ) {
+		$acf[ $field['name'] ] = ECFI_CFW_Custom_Field_Value::get_value( $foundation_id, $field['name'] );
+	}
+}
+
 // ── Load taxonomy values ──────────────────────────────────────────────────────
 $org_type_terms   = wp_get_object_terms( $foundation_id, 'organisation-type',   array( 'fields' => 'slugs' ) );
 $org_status_terms = wp_get_object_terms( $foundation_id, 'organisation-status', array( 'fields' => 'slugs' ) );
@@ -321,14 +330,59 @@ $org_status_all = get_terms( array( 'taxonomy' => 'organisation-status', 'hide_e
 			</div>
 			<?php
 		};
+
+		/**
+		 * Helper: render a select dropdown from a flat array of plain string
+		 * options (custom dropdown fields — unlike $render_select, which
+		 * needs real WP_Term objects, a custom field's options are stored
+		 * as literal strings with no separate slug/name distinction).
+		 *
+		 * @param string   $name    Custom field key (also input name attribute).
+		 * @param string   $label   Human-readable label.
+		 * @param string   $current Currently stored value.
+		 * @param string[] $options All allowed option strings for this field.
+		 */
+		$render_custom_select = static function ( string $name, string $label, string $current, array $options ) {
+			?>
+			<div class="ecfi-field">
+				<label for="ecfi-field-<?php echo esc_attr( $name ); ?>"><?php echo esc_html( $label ); ?></label>
+				<select id="ecfi-field-<?php echo esc_attr( $name ); ?>" name="<?php echo esc_attr( $name ); ?>">
+					<option value=""><?php esc_html_e( '— Select —', 'ecfi-cf-workflow' ); ?></option>
+					<?php foreach ( $options as $opt ) : ?>
+						<option
+							value="<?php echo esc_attr( $opt ); ?>"
+							<?php selected( $current, $opt ); ?>
+						><?php echo esc_html( $opt ); ?></option>
+					<?php endforeach; ?>
+				</select>
+				<?php if ( '' !== $current ) : ?>
+					<p class="ecfi-field-hint">
+						<?php
+						echo esc_html(
+							sprintf(
+								/* translators: %s: current field value */
+								__( 'Current: %s', 'ecfi-cf-workflow' ),
+								$current
+							)
+						);
+						?>
+					</p>
+				<?php endif; ?>
+			</div>
+			<?php
+		};
 		?>
 
 		<?php
 		// HTML input type is derived from each field's sanitize type, not
 		// stored separately — reproduces today's rendering exactly (e.g.
 		// year_of_foundation stays a plain text input despite sanitize:'year').
-		$html_input_type = static function ( string $sanitize ): string {
-			return in_array( $sanitize, array( 'email', 'url' ), true ) ? $sanitize : 'text';
+		// Custom number fields render as a real 'number' input.
+		$html_input_type = static function ( array $field ): string {
+			if ( 'custom' === $field['type'] && 'number' === ( $field['custom_type'] ?? '' ) ) {
+				return 'number';
+			}
+			return in_array( $field['sanitize'], array( 'email', 'url' ), true ) ? $field['sanitize'] : 'text';
 		};
 
 		// organisation-status is the only taxonomy field left in scope — its
@@ -338,23 +392,26 @@ $org_status_all = get_terms( array( 'taxonomy' => 'organisation-status', 'hide_e
 			'organisation-status' => array( 'current' => $org_status_current, 'terms' => $org_status_all ),
 		);
 
-		foreach ( array( 'Basic Information', 'Location', 'Contact & Web', 'Social Media' ) as $section ) :
+		foreach ( array( 'Basic Information', 'Location', 'Contact & Web', 'Social Media', 'Additional Information' ) as $section ) :
+			$section_fields = array_values( array_filter( $registry_fields, static fn( $f ) => $f['section'] === $section ) );
+
+			if ( empty( $section_fields ) ) {
+				continue; // e.g. "Additional Information" when no custom fields are active.
+			}
 			?>
 			<section class="ecfi-form-section">
 				<h2 class="ecfi-section-heading"><?php echo esc_html( $section ); ?></h2>
 				<?php
-				foreach ( $registry_fields as $field ) :
-					if ( $field['section'] !== $section ) {
-						continue;
-					}
-
+				foreach ( $section_fields as $field ) :
 					$label = __( $field['label'], 'ecfi-cf-workflow' ); // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText
 
 					if ( 'taxonomy' === $field['type'] ) :
 						$tax = $taxonomy_data[ $field['name'] ];
 						$render_select( $field['name'], $label, $tax['current'], $tax['terms'] );
+					elseif ( 'custom' === $field['type'] && 'dropdown' === ( $field['custom_type'] ?? '' ) ) :
+						$render_custom_select( $field['name'], $label, $acf[ $field['name'] ], $field['options'] ?? array() );
 					else :
-						$render_field( $field['name'], $label, $acf[ $field['name'] ], $html_input_type( $field['sanitize'] ) );
+						$render_field( $field['name'], $label, $acf[ $field['name'] ], $html_input_type( $field ) );
 					endif;
 				endforeach;
 				?>

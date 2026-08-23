@@ -184,8 +184,31 @@ class ECFI_CFW_Table_Controller {
 				}
 			}
 
+			// For custom fields, reject a non-numeric number or a dropdown
+			// value that isn't one of that specific field's own options —
+			// each dropdown validates against its own list, not a shared one.
+			if ( 'custom' === $field_type && '' !== $new_value ) {
+				$custom_type = $field['custom_type'] ?? 'text';
+				$invalid     = ( 'number' === $custom_type && ! is_numeric( $new_value ) )
+					|| ( 'dropdown' === $custom_type && ! in_array( $new_value, $field['options'] ?? array(), true ) );
+
+				if ( $invalid ) {
+					$label      = ECFI_CFW_Pending_Changes::get_field_label( $field_name );
+					$rejected[] = array(
+						'field'   => $field_name,
+						'label'   => $label,
+						'reason'  => 'invalid_value',
+						/* translators: %s: field label */
+						'message' => sprintf( __( '%s was not saved — invalid value.', 'ecfi-cf-workflow' ), $label ),
+					);
+					continue;
+				}
+			}
+
 			if ( 'taxonomy' === $field_type ) {
 				$old_value = $curr_terms[ $field_name ] ?? '';
+			} elseif ( 'custom' === $field_type ) {
+				$old_value = ECFI_CFW_Custom_Field_Value::get_value( $foundation_id, $field_name );
 			} else {
 				$old_value = (string) ( $acf_data[ $field_name ] ?? '' );
 			}
@@ -519,6 +542,9 @@ class ECFI_CFW_Table_Controller {
 			}
 		}
 
+		// 3b. Custom field values — one query for all foundations.
+		$custom_data = ECFI_CFW_Custom_Field_Value::get_batch_values( $foundation_ids );
+
 		// 4. Assemble rows in the order of $foundation_ids.
 		$result = array();
 		foreach ( $foundation_ids as $id ) {
@@ -526,6 +552,7 @@ class ECFI_CFW_Table_Controller {
 			$p  = $posts[ $id ] ?? null;
 			$a  = $acf[ $id ] ?? array();
 			$t  = $term_data[ $id ] ?? array();
+			$c  = $custom_data[ $id ] ?? array();
 
 			// post_title and the country taxonomy are display-only — never
 			// submitted/edited by a collaborator, so they stay hand-written
@@ -537,9 +564,13 @@ class ECFI_CFW_Table_Controller {
 			foreach ( ECFI_CFW_Field_Registry::get_fields() as $field ) {
 				$name = $field['name'];
 
-				$fields[ $name ] = 'taxonomy' === $field['type']
-					? ( $t[ $name ] ?? '' )
-					: (string) ( $a[ $name ] ?? '' );
+				if ( 'custom' === $field['type'] ) {
+					$fields[ $name ] = $c[ $name ] ?? '';
+				} else {
+					$fields[ $name ] = 'taxonomy' === $field['type']
+						? ( $t[ $name ] ?? '' )
+						: (string) ( $a[ $name ] ?? '' );
+				}
 			}
 
 			$result[ $id ] = array(
@@ -570,7 +601,7 @@ class ECFI_CFW_Table_Controller {
 	 * Sanitizes one submitted value.
 	 *
 	 * @param string $raw  Raw string from the JSON payload.
-	 * @param string $type One of: text, email, url, key, year.
+	 * @param string $type One of: text, email, url, key, year, number.
 	 * @return string
 	 */
 	private static function sanitize_field( string $raw, string $type ): string {
@@ -584,6 +615,11 @@ class ECFI_CFW_Table_Controller {
 			case 'year':
 				$raw = trim( $raw );
 				return '' === $raw ? '' : (string) absint( $raw );
+			case 'number':
+				// Unlike 'year', this does not coerce — a non-numeric value
+				// is left as-is here and rejected by the custom-field guard
+				// above, rather than silently becoming '0'.
+				return trim( $raw );
 			default: // 'text'
 				return sanitize_text_field( $raw );
 		}

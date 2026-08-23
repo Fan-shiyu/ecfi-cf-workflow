@@ -218,6 +218,10 @@ class ECFI_CFW_Review_Page {
 			return ! is_wp_error( $result );
 		}
 
+		if ( 'custom' === $change->field_type ) {
+			return ECFI_CFW_Custom_Field_Value::upsert( $foundation_id, $change->field_name, $change->new_value );
+		}
+
 		$updated = update_field( $change->field_name, $change->new_value, $foundation_id );
 
 		return false !== $updated || (string) get_field( $change->field_name, $foundation_id ) === (string) $change->new_value;

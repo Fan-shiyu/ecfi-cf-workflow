@@ -207,6 +207,8 @@ class ECFI_CFW_Public {
 			if ( 'taxonomy' === $field_type ) {
 				$terms     = wp_get_object_terms( $foundation_id, $field_name, array( 'fields' => 'slugs' ) );
 				$old_value = ( ! is_wp_error( $terms ) && ! empty( $terms ) ) ? (string) $terms[0] : '';
+			} elseif ( 'custom' === $field_type ) {
+				$old_value = ECFI_CFW_Custom_Field_Value::get_value( $foundation_id, $field_name );
 			} else {
 				$old_value = (string) get_field( $field_name, $foundation_id );
 			}
@@ -222,6 +224,19 @@ class ECFI_CFW_Public {
 				$term = get_term_by( 'slug', $new_value, $field_name );
 				if ( ! $term || is_wp_error( $term ) ) {
 					error_log( 'ECFI: invalid taxonomy slug submitted: ' . $new_value . ' for taxonomy: ' . $field_name );
+					continue;
+				}
+			}
+
+			// For custom fields, reject a non-numeric number or a dropdown
+			// value that isn't one of that specific field's own options.
+			if ( 'custom' === $field_type && '' !== $new_value ) {
+				$custom_type = $field['custom_type'] ?? 'text';
+				$invalid     = ( 'number' === $custom_type && ! is_numeric( $new_value ) )
+					|| ( 'dropdown' === $custom_type && ! in_array( $new_value, $field['options'] ?? array(), true ) );
+
+				if ( $invalid ) {
+					error_log( 'ECFI: invalid custom field value submitted: ' . $new_value . ' for field: ' . $field_name );
 					continue;
 				}
 			}
@@ -519,7 +534,7 @@ class ECFI_CFW_Public {
 	 * Sanitizes a submitted field value according to its declared type.
 	 *
 	 * @param string $raw  Raw value from $_POST.
-	 * @param string $type One of: text, email, url, key, year.
+	 * @param string $type One of: text, email, url, key, year, number.
 	 * @return string Sanitized value.
 	 */
 	private static function sanitize_field( string $raw, string $type ): string {
@@ -533,6 +548,11 @@ class ECFI_CFW_Public {
 			case 'year':
 				$raw = trim( $raw );
 				return '' === $raw ? '' : (string) absint( $raw );
+			case 'number':
+				// Unlike 'year', this does not coerce — a non-numeric value
+				// is left as-is here and rejected by the custom-field guard
+				// above, rather than silently becoming '0'.
+				return trim( $raw );
 			default: // 'text'
 				return sanitize_text_field( $raw );
 		}

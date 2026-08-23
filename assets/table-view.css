@@ -251,6 +251,14 @@ td.ecfi-readonly {
 	appearance: auto;
 }
 
+/* ── Custom text-field truncation (Item 9) — display-only, the full value
+   is always stored and submitted regardless of visible length ─────────── */
+.ecfi-table tbody td input.ecfi-truncate {
+	text-overflow: ellipsis;
+	overflow: hidden;
+	white-space: nowrap;
+}
+
 /* ── Dirty (unsaved) rows ────────────────────────────────────────── */
 .ecfi-table tbody tr.ecfi-row-dirty td {
 	background-color: #fff8e6;

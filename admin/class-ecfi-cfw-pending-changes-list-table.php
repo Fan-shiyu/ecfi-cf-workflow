@@ -352,27 +352,13 @@ class ECFI_CFW_Pending_Changes_List_Table extends WP_List_Table {
 	 * @return string
 	 */
 	private function get_field_label( string $field_name ): string {
-		$labels = array(
-			'cf_official_name'    => __( 'Official Name', 'ecfi-cf-workflow' ),
-			'cf_name_in_english'  => __( 'Name in English', 'ecfi-cf-workflow' ),
-			'year_of_foundation'  => __( 'Year of Foundation', 'ecfi-cf-workflow' ),
-			'organisation-type'   => __( 'Organisation Type', 'ecfi-cf-workflow' ),
-			'organisation-status' => __( 'Organisation Status', 'ecfi-cf-workflow' ),
-			'cf_street_address'   => __( 'Street Address', 'ecfi-cf-workflow' ),
-			'cf_address_extra'    => __( 'Address (Extra)', 'ecfi-cf-workflow' ),
-			'cf_postal_code'      => __( 'Postal Code', 'ecfi-cf-workflow' ),
-			'cf_city'             => __( 'City', 'ecfi-cf-workflow' ),
-			'contact_email'       => __( 'Contact Email', 'ecfi-cf-workflow' ),
-			'cf_website'          => __( 'Website', 'ecfi-cf-workflow' ),
-			'cf_facebook'         => __( 'Facebook', 'ecfi-cf-workflow' ),
-			'cf_linkedin'         => __( 'LinkedIn', 'ecfi-cf-workflow' ),
-			'cf_x'                => __( 'X (Twitter)', 'ecfi-cf-workflow' ),
-			'cf_youtube'          => __( 'YouTube', 'ecfi-cf-workflow' ),
-			'cf_instagram'        => __( 'Instagram', 'ecfi-cf-workflow' ),
-			'vk'                  => __( 'VK', 'ecfi-cf-workflow' ),
-		);
-
-		return $labels[ $field_name ] ?? $field_name;
+		// Delegates to the canonical static helper (which already knows the
+		// fixed fields, falls back to a real custom field's admin-configured
+		// label, and only guesses via ucwords() as a last resort) — this
+		// used to be its own separate, incomplete copy that fell back to
+		// the raw field_name instead, showing e.g. "endowment-size-eur"
+		// rather than "Endowment Size (EUR)" for custom fields.
+		return ECFI_CFW_Pending_Changes::get_field_label( $field_name );
 	}
 
 	/**

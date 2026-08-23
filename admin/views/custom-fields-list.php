@@ -60,5 +60,19 @@ defined( 'ABSPATH' ) || exit;
 		</div>
 	<?php endif; ?>
 
+	<?php if ( isset( $_GET['ecfi_error'] ) && 'label_reserved' === $_GET['ecfi_error'] ) : ?>
+		<div class="notice notice-error is-dismissible">
+			<p>
+				<?php
+				printf(
+					/* translators: %s: the label that was rejected */
+					esc_html__( 'A field called "%s" already exists.', 'ecfi-cf-workflow' ),
+					esc_html( rawurldecode( wp_unslash( $_GET['ecfi_label'] ?? '' ) ) )
+				);
+				?>
+			</p>
+		</div>
+	<?php endif; ?>
+
 	<?php $table->display(); ?>
 </div>

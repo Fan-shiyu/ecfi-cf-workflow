@@ -311,7 +311,21 @@ class ECFI_CFW_Pending_Changes {
 			'countries'           => 'Country',
 			'europe-countries'    => 'Country',
 		);
-		return $labels[ $field_name ] ?? ucwords( str_replace( array( '-', '_' ), ' ', $field_name ) );
+
+		if ( isset( $labels[ $field_name ] ) ) {
+			return $labels[ $field_name ];
+		}
+
+		// Not a fixed field — check whether it's a custom field, so the
+		// real admin-configured label is shown instead of a guess derived
+		// from the raw field_key (e.g. a collision-suffixed key like
+		// 'board_size_2' would otherwise show as "Board Size 2").
+		$custom_field = ECFI_CFW_Custom_Field::get_by_key( $field_name );
+		if ( $custom_field ) {
+			return $custom_field->label;
+		}
+
+		return ucwords( str_replace( array( '-', '_' ), ' ', $field_name ) );
 	}
 
 	/**
