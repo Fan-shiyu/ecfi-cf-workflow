@@ -83,8 +83,50 @@
 			}
 		} );
 
+		// Status-definition tooltip (Org Status column header) — fixed to
+		// escape the table wrapper's scroll clipping, positioned in JS.
+		setupHelpTooltips();
+
 		// Initial data fetch.
 		fetchPage();
+	}
+
+	// -------------------------------------------------------------------------
+	// Status-definition tooltip (Org Status column header)
+	// -------------------------------------------------------------------------
+
+	/**
+	 * The tooltip is CSS `position: fixed` (see table-view.css) so it isn't
+	 * clipped by the table wrapper's `overflow: auto` — but fixed elements
+	 * still need real on-screen coordinates, which only JS can compute. This
+	 * runs once at init (the header markup is static, never re-rendered by
+	 * fetchPage()), positioning the tooltip from the help icon's actual
+	 * bounding rect just as it's about to become visible.
+	 */
+	function setupHelpTooltips() {
+		document.querySelectorAll( '.ecfi-thead-cols .ecfi-help-wrap' ).forEach( function ( wrap ) {
+			var icon    = wrap.querySelector( '.ecfi-help-icon' );
+			var tooltip = wrap.querySelector( '.ecfi-help-tooltip' );
+
+			if ( ! icon || ! tooltip ) return;
+
+			function position() {
+				var rect    = icon.getBoundingClientRect();
+				var top     = rect.bottom + 6;
+				var left    = rect.left;
+				var maxLeft = window.innerWidth - tooltip.offsetWidth - 8;
+
+				if ( left > maxLeft ) {
+					left = Math.max( 8, maxLeft );
+				}
+
+				tooltip.style.top  = top + 'px';
+				tooltip.style.left = left + 'px';
+			}
+
+			icon.addEventListener( 'mouseenter', position );
+			icon.addEventListener( 'focus', position );
+		} );
 	}
 
 	// -------------------------------------------------------------------------

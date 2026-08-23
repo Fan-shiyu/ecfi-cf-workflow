@@ -453,6 +453,36 @@ td.ecfi-col-actions {
 	font-size: 13px;
 }
 
+/* ── Status-definition tooltip override (Table View only) ───────────
+   The shared .ecfi-help-tooltip rule (landing-page.php) is `position:
+   absolute`, which gets clipped by this wrapper's `overflow: auto` when
+   the table is short (few rows) — the tooltip's content can render past
+   the wrapper's visible bottom edge with no way to scroll to see the
+   rest, since the wrapper's scrollable area is sized to the table's own
+   content, not to an absolutely-positioned popup escaping it. `position:
+   fixed` (positioned via JS from the icon's real on-screen coordinates,
+   see table-view.js) escapes that clipping entirely. Kept `display:
+   block` always (with opacity/visibility for the actual show/hide)
+   rather than `display:none`, so JS can measure the tooltip's real
+   dimensions via getBoundingClientRect() even while it's hidden. ───── */
+.ecfi-thead-cols .ecfi-help-tooltip {
+	position: fixed;
+	display: block;
+	top: 0;
+	left: 0;
+	opacity: 0;
+	visibility: hidden;
+	pointer-events: none;
+	transition: opacity 0.12s ease;
+}
+
+.ecfi-thead-cols .ecfi-help-wrap:hover .ecfi-help-tooltip,
+.ecfi-thead-cols .ecfi-help-wrap:focus-within .ecfi-help-tooltip {
+	opacity: 1;
+	visibility: visible;
+	pointer-events: auto;
+}
+
 /* ── URL open-in-new-tab icon ────────────────────────────────────── */
 .ecfi-url-open {
 	display: inline-block;
