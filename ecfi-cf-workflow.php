@@ -77,6 +77,9 @@ add_action(
 	}
 );
 
+// Item 9: append one export column per active custom field.
+add_filter( 'ecfi_cfw_export_additional_columns', array( 'ECFI_CFW_Export', 'get_custom_field_columns' ), 10, 2 );
+
 // Instantiate on init so query_vars filter fires before parse_request.
 add_action(
 	'init',

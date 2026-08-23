@@ -88,10 +88,14 @@ class ECFI_CFW_Field_Registry {
 
 	/**
 	 * Active custom fields, mapped into the shared registry entry shape.
+	 * Public (not just an internal get_fields() helper) so other consumers —
+	 * e.g. Item 8's export, for header labels and per-row values — can use
+	 * this exact same ordered list as their single source of truth, rather
+	 * than re-deriving their own and risking it drifting out of sync.
 	 *
 	 * @return array<int, array{name:string,label:string,type:string,sanitize:string,section:string,custom_type:string,options:array|null}>
 	 */
-	private static function get_custom_fields(): array {
+	public static function get_custom_fields(): array {
 		$fields = array();
 
 		foreach ( ECFI_CFW_Custom_Field::get_all_active() as $row ) {
