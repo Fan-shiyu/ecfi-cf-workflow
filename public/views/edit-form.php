@@ -205,6 +205,70 @@ $org_status_all = get_terms( array( 'taxonomy' => 'organisation-status', 'hide_e
 
 		.ecfi-submit-btn:hover { background: #481350; }
 
+		/* Status-definition help icon + tooltip (Organisation Status only) */
+		.ecfi-help-wrap {
+			position: relative;
+			display: inline-block;
+			margin-left: 6px;
+			vertical-align: middle;
+		}
+
+		.ecfi-help-icon {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 17px;
+			height: 17px;
+			border-radius: 50%;
+			border: 1px solid #999;
+			background: #fff;
+			color: #666;
+			font-size: 11px;
+			font-family: inherit;
+			line-height: 1;
+			cursor: pointer;
+			padding: 0;
+		}
+
+		.ecfi-help-icon:hover,
+		.ecfi-help-icon:focus {
+			border-color: #5B1864;
+			color: #5B1864;
+		}
+
+		.ecfi-help-tooltip {
+			display: none;
+			position: absolute;
+			z-index: 20;
+			top: 24px;
+			left: 0;
+			width: 280px;
+			max-width: 80vw;
+			background: #fff;
+			border: 1px solid #d8cad9;
+			border-radius: 4px;
+			box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15);
+			padding: 12px 14px;
+			font-size: 12px;
+			font-weight: normal;
+			line-height: 1.5;
+			color: #333;
+			white-space: normal;
+		}
+
+		.ecfi-help-tooltip p {
+			margin: 0 0 8px;
+		}
+
+		.ecfi-help-tooltip p:last-child {
+			margin-bottom: 0;
+		}
+
+		.ecfi-help-wrap:hover .ecfi-help-tooltip,
+		.ecfi-help-wrap:focus-within .ecfi-help-tooltip {
+			display: block;
+		}
+
 		.ecfi-submit-help {
 			font-size: 13px;
 			color: #888;
@@ -294,15 +358,22 @@ $org_status_all = get_terms( array( 'taxonomy' => 'organisation-status', 'hide_e
 		/**
 		 * Helper: render a taxonomy select dropdown.
 		 *
-		 * @param string   $name    Taxonomy slug (also input name attribute).
-		 * @param string   $label   Human-readable label.
-		 * @param string   $current Currently assigned term slug.
+		 * @param string   $name      Taxonomy slug (also input name attribute).
+		 * @param string   $label     Human-readable label.
+		 * @param string   $current   Currently assigned term slug.
 		 * @param WP_Term[]|WP_Error $terms All available terms.
+		 * @param string   $help_html Optional trusted, pre-escaped HTML fragment
+		 *                            (e.g. a status-definitions tooltip) shown
+		 *                            next to the label. Never derived from user
+		 *                            input — only ever a hardcoded call-site value.
 		 */
-		$render_select = static function ( string $name, string $label, string $current, $terms ) {
+		$render_select = static function ( string $name, string $label, string $current, $terms, string $help_html = '' ) {
 			?>
 			<div class="ecfi-field">
-				<label for="ecfi-field-<?php echo esc_attr( $name ); ?>"><?php echo esc_html( $label ); ?></label>
+				<label for="ecfi-field-<?php echo esc_attr( $name ); ?>">
+					<?php echo esc_html( $label ); ?>
+					<?php echo $help_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+				</label>
 				<select id="ecfi-field-<?php echo esc_attr( $name ); ?>" name="<?php echo esc_attr( $name ); ?>">
 					<option value=""><?php esc_html_e( '— Select —', 'ecfi-cf-workflow' ); ?></option>
 					<?php if ( ! is_wp_error( $terms ) && ! empty( $terms ) ) : ?>
@@ -392,6 +463,19 @@ $org_status_all = get_terms( array( 'taxonomy' => 'organisation-status', 'hide_e
 			'organisation-status' => array( 'current' => $org_status_current, 'terms' => $org_status_all ),
 		);
 
+		// Status-definitions help icon, shown only next to Organisation Status.
+		$status_help_html = '
+			<span class="ecfi-help-wrap">
+				<button type="button" class="ecfi-help-icon" aria-label="Organisation status definitions">?</button>
+				<span class="ecfi-help-tooltip" role="tooltip">
+					<p><strong>Active CF:</strong> a community foundation that has been formally registered as a legal entity under the relevant national legislation.</p>
+					<p><strong>Potential CF:</strong> an organisation that closely follows the community foundation model or plans to adopt it and should therefore remain on our radar.</p>
+					<p><strong>Initiative:</strong> a group working towards establishing a community foundation but not yet formally registered as a legal entity.</p>
+					<p><strong>Inactive:</strong> a community foundation or initiative that is no longer operating.</p>
+				</span>
+			</span>
+		';
+
 		foreach ( array( 'Basic Information', 'Location', 'Contact & Web', 'Social Media', 'Additional Information' ) as $section ) :
 			$section_fields = array_values( array_filter( $registry_fields, static fn( $f ) => $f['section'] === $section ) );
 
@@ -406,8 +490,9 @@ $org_status_all = get_terms( array( 'taxonomy' => 'organisation-status', 'hide_e
 					$label = __( $field['label'], 'ecfi-cf-workflow' ); // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText
 
 					if ( 'taxonomy' === $field['type'] ) :
-						$tax = $taxonomy_data[ $field['name'] ];
-						$render_select( $field['name'], $label, $tax['current'], $tax['terms'] );
+						$tax  = $taxonomy_data[ $field['name'] ];
+						$help = 'organisation-status' === $field['name'] ? $status_help_html : '';
+						$render_select( $field['name'], $label, $tax['current'], $tax['terms'], $help );
 					elseif ( 'custom' === $field['type'] && 'dropdown' === ( $field['custom_type'] ?? '' ) ) :
 						$render_custom_select( $field['name'], $label, $acf[ $field['name'] ], $field['options'] ?? array() );
 					else :

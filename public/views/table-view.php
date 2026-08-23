@@ -114,7 +114,17 @@ $total_columns = 2 + count( $js_fields ) + 1;
 					<th class="ecfi-col-sticky ecfi-col-name ecfi-th-col" title="This column is a read-only preview. To edit the name, use the &#39;Official Name&#39; field in the table.">Foundation</th>
 					<th class="ecfi-th-col">Official Name</th>
 					<th class="ecfi-th-col">Name in English</th>
-					<th class="ecfi-th-col">Org Status</th>
+					<th class="ecfi-th-col">Org Status
+						<span class="ecfi-help-wrap">
+							<button type="button" class="ecfi-help-icon" aria-label="Organisation status definitions">?</button>
+							<span class="ecfi-help-tooltip" role="tooltip">
+								<p><strong>Active CF:</strong> a community foundation that has been formally registered as a legal entity under the relevant national legislation.</p>
+								<p><strong>Potential CF:</strong> an organisation that closely follows the community foundation model or plans to adopt it and should therefore remain on our radar.</p>
+								<p><strong>Initiative:</strong> a group working towards establishing a community foundation but not yet formally registered as a legal entity.</p>
+								<p><strong>Inactive:</strong> a community foundation or initiative that is no longer operating.</p>
+							</span>
+						</span>
+					</th>
 					<th class="ecfi-th-col">Year</th>
 					<th class="ecfi-th-col ecfi-th-readonly">Country</th>
 					<th class="ecfi-th-col">City</th>

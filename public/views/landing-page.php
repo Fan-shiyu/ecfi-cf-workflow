@@ -226,10 +226,129 @@ $meta_line = implode( ' · ', $meta_parts );
 		}
 		.ecfi-add-foundation-btn:hover { background: #f9f4fa; }
 
-		.ecfi-welcome-note {
-			font-size: 15px;
+		/* Full welcome / instructions panel */
+		.ecfi-welcome-panel {
+			background: #faf7fb;
+			border: 1px solid #e3d9e6;
+			border-radius: 5px;
+			margin: 0 0 20px;
+		}
+
+		.ecfi-welcome-panel-header {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 12px;
+			padding: 10px 16px;
+		}
+
+		.ecfi-welcome-panel-title {
+			font-size: 13px;
+			font-weight: 700;
+			text-transform: uppercase;
+			letter-spacing: 0.05em;
+			color: #5B1864;
+		}
+
+		.ecfi-welcome-toggle {
+			background: none;
+			border: 1px solid #c9b8ce;
+			border-radius: 3px;
+			color: #5B1864;
+			font-size: 12px;
+			font-family: inherit;
+			font-weight: 600;
+			padding: 4px 10px;
+			cursor: pointer;
+			white-space: nowrap;
+		}
+
+		.ecfi-welcome-toggle:hover {
+			background: #f0e6f2;
+		}
+
+		.ecfi-welcome-panel-body {
+			padding: 0 16px 16px;
+			font-size: 14px;
 			color: #444;
-			margin: 0 0 14px;
+		}
+
+		.ecfi-welcome-panel-body p {
+			margin: 0 0 10px;
+		}
+
+		.ecfi-welcome-panel-body p:last-child {
+			margin-bottom: 0;
+		}
+
+		.ecfi-welcome-panel-body a {
+			color: #5B1864;
+		}
+
+		/* Status-definition help icon + tooltip (shared visual pattern,
+		   used both above the Table View column header and in Full Form) */
+		.ecfi-help-wrap {
+			position: relative;
+			display: inline-block;
+			margin-left: 4px;
+			vertical-align: middle;
+		}
+
+		.ecfi-help-icon {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 16px;
+			height: 16px;
+			border-radius: 50%;
+			border: 1px solid #999;
+			background: #fff;
+			color: #666;
+			font-size: 11px;
+			font-family: inherit;
+			line-height: 1;
+			cursor: pointer;
+			padding: 0;
+		}
+
+		.ecfi-help-icon:hover,
+		.ecfi-help-icon:focus {
+			border-color: #5B1864;
+			color: #5B1864;
+		}
+
+		.ecfi-help-tooltip {
+			display: none;
+			position: absolute;
+			z-index: 20;
+			top: 22px;
+			left: 0;
+			width: 260px;
+			background: #fff;
+			border: 1px solid #d8cad9;
+			border-radius: 4px;
+			box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15);
+			padding: 12px 14px;
+			font-size: 12px;
+			font-weight: normal;
+			text-transform: none;
+			letter-spacing: normal;
+			line-height: 1.5;
+			color: #333;
+			white-space: normal;
+		}
+
+		.ecfi-help-tooltip p {
+			margin: 0 0 8px;
+		}
+
+		.ecfi-help-tooltip p:last-child {
+			margin-bottom: 0;
+		}
+
+		.ecfi-help-wrap:hover .ecfi-help-tooltip,
+		.ecfi-help-wrap:focus-within .ecfi-help-tooltip {
+			display: block;
 		}
 
 		.ecfi-data-note {
@@ -309,7 +428,23 @@ $meta_line = implode( ' · ', $meta_parts );
 				</div>
 			</div>
 
-			<p class="ecfi-welcome-note">Welcome! Please review and update the information for your assigned foundation(s) below. Click into any cell to edit, then submit your changes for review.</p>
+			<div class="ecfi-welcome-panel" id="ecfi-welcome-panel">
+				<div class="ecfi-welcome-panel-header">
+					<span class="ecfi-welcome-panel-title">Instructions</span>
+					<button type="button" class="ecfi-welcome-toggle" id="ecfi-welcome-toggle" aria-expanded="true" aria-controls="ecfi-welcome-panel-body">Hide instructions</button>
+				</div>
+				<div class="ecfi-welcome-panel-body" id="ecfi-welcome-panel-body">
+					<p>Welcome <?php echo esc_html( $collaborator->name ); ?>,</p>
+					<p>thank you for taking the time to review and update the information about community foundations and related initiatives in your country.</p>
+					<p>You can edit the individual fields and submit each amended record separately. Alternatively, once you have reviewed and amended all records, you can submit everything together by clicking &#8220;Submit all changes&#8221;.</p>
+					<p>Scroll to the right to see all available fields. If you have any questions, please contact Kamil at <a href="mailto:kamil@communityfoundations.eu">kamil@communityfoundations.eu</a>.</p>
+					<p>Please use the following organisation statuses:</p>
+					<p><strong>Active CF:</strong> a community foundation that has been formally registered as a legal entity under the relevant national legislation.</p>
+					<p><strong>Potential CF:</strong> an organisation that closely follows the community foundation model or plans to adopt it and should therefore remain on our radar.</p>
+					<p><strong>Initiative:</strong> a group working towards establishing a community foundation but not yet formally registered as a legal entity.</p>
+					<p><strong>Inactive:</strong> a community foundation or initiative that is no longer operating.</p>
+				</div>
+			</div>
 
 			<?php include ECFI_CF_WORKFLOW_DIR . 'public/views/table-view.php'; ?>
 
@@ -396,6 +531,28 @@ $meta_line = implode( ' · ', $meta_parts );
 
 		noMatch.hidden = visibleCount > 0;
 	}
+}() );
+</script>
+<script>
+( function () {
+	'use strict';
+
+	// Expanded by default on every fresh page load — deliberately not
+	// persisted (no localStorage/cookie), so the instructions are never
+	// silently skipped on a repeat visit. Toggle only affects this view.
+	var toggleBtn = document.getElementById( 'ecfi-welcome-toggle' );
+	var panelBody = document.getElementById( 'ecfi-welcome-panel-body' );
+
+	if ( ! toggleBtn || ! panelBody ) {
+		return;
+	}
+
+	toggleBtn.addEventListener( 'click', function () {
+		var willHide = ! panelBody.hidden;
+		panelBody.hidden = willHide;
+		toggleBtn.textContent = willHide ? 'Show instructions' : 'Hide instructions';
+		toggleBtn.setAttribute( 'aria-expanded', willHide ? 'false' : 'true' );
+	} );
 }() );
 </script>
 <?php endif; ?>
