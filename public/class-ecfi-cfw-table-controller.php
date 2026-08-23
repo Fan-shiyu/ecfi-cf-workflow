@@ -522,34 +522,30 @@ class ECFI_CFW_Table_Controller {
 		// 4. Assemble rows in the order of $foundation_ids.
 		$result = array();
 		foreach ( $foundation_ids as $id ) {
-			$id      = (int) $id;
-			$p       = $posts[ $id ] ?? null;
-			$a       = $acf[ $id ] ?? array();
-			$t       = $term_data[ $id ] ?? array();
+			$id = (int) $id;
+			$p  = $posts[ $id ] ?? null;
+			$a  = $acf[ $id ] ?? array();
+			$t  = $term_data[ $id ] ?? array();
+
+			// post_title and the country taxonomy are display-only — never
+			// submitted/edited by a collaborator, so they stay hand-written
+			// here rather than going through the registry loop below.
+			$fields = array(
+				$country_tax => $t[ $country_tax ] ?? '',
+			);
+
+			foreach ( ECFI_CFW_Field_Registry::get_fields() as $field ) {
+				$name = $field['name'];
+
+				$fields[ $name ] = 'taxonomy' === $field['type']
+					? ( $t[ $name ] ?? '' )
+					: (string) ( $a[ $name ] ?? '' );
+			}
 
 			$result[ $id ] = array(
 				'foundation_id' => $id,
 				'post_title'    => $p ? $p->post_title : '',
-				'fields'        => array(
-					'cf_official_name'    => (string) ( $a['cf_official_name']    ?? '' ),
-					'cf_name_in_english'  => (string) ( $a['cf_name_in_english']  ?? '' ),
-					'organisation-type'   => $t['organisation-type']   ?? '',
-					'organisation-status' => $t['organisation-status'] ?? '',
-					'year_of_foundation'  => (string) ( $a['year_of_foundation']  ?? '' ),
-					$country_tax          => $t[ $country_tax ] ?? '',
-					'cf_city'             => (string) ( $a['cf_city']             ?? '' ),
-					'cf_postal_code'      => (string) ( $a['cf_postal_code']      ?? '' ),
-					'cf_street_address'   => (string) ( $a['cf_street_address']   ?? '' ),
-					'cf_address_extra'    => (string) ( $a['cf_address_extra']    ?? '' ),
-					'contact_email'       => (string) ( $a['contact_email']       ?? '' ),
-					'cf_website'          => (string) ( $a['cf_website']          ?? '' ),
-					'cf_facebook'         => (string) ( $a['cf_facebook']         ?? '' ),
-					'cf_linkedin'         => (string) ( $a['cf_linkedin']         ?? '' ),
-					'cf_x'                => (string) ( $a['cf_x']                ?? '' ),
-					'cf_youtube'          => (string) ( $a['cf_youtube']          ?? '' ),
-					'cf_instagram'        => (string) ( $a['cf_instagram']        ?? '' ),
-					'vk'                  => (string) ( $a['vk']                  ?? '' ),
-				),
+				'fields'        => $fields,
 			);
 		}
 
@@ -561,32 +557,13 @@ class ECFI_CFW_Table_Controller {
 	// -------------------------------------------------------------------------
 
 	/**
-	 * Editable fields for the table row.
-	 * Mirrors ECFI_CFW_Public::get_editable_fields() but excludes the country
-	 * taxonomy (display-only) and flags cf_official_name for dual-write.
+	 * Editable fields for the table row. Sourced from the shared field
+	 * registry (also used by Full Form) — see ECFI_CFW_Field_Registry.
 	 *
 	 * @return array[]
 	 */
 	private static function get_table_fields(): array {
-		return array(
-			array( 'name' => 'cf_official_name',    'type' => 'acf',      'sanitize' => 'text',  'dual_write' => true ),
-			array( 'name' => 'cf_name_in_english',  'type' => 'acf',      'sanitize' => 'text' ),
-			array( 'name' => 'organisation-type',   'type' => 'taxonomy', 'sanitize' => 'key' ),
-			array( 'name' => 'organisation-status', 'type' => 'taxonomy', 'sanitize' => 'key' ),
-			array( 'name' => 'year_of_foundation',  'type' => 'acf',      'sanitize' => 'year' ),
-			array( 'name' => 'cf_city',             'type' => 'acf',      'sanitize' => 'text' ),
-			array( 'name' => 'cf_postal_code',      'type' => 'acf',      'sanitize' => 'text' ),
-			array( 'name' => 'cf_street_address',   'type' => 'acf',      'sanitize' => 'text' ),
-			array( 'name' => 'cf_address_extra',    'type' => 'acf',      'sanitize' => 'text' ),
-			array( 'name' => 'contact_email',       'type' => 'acf',      'sanitize' => 'email' ),
-			array( 'name' => 'cf_website',          'type' => 'acf',      'sanitize' => 'url' ),
-			array( 'name' => 'cf_facebook',         'type' => 'acf',      'sanitize' => 'url' ),
-			array( 'name' => 'cf_linkedin',         'type' => 'acf',      'sanitize' => 'url' ),
-			array( 'name' => 'cf_x',               'type' => 'acf',      'sanitize' => 'url' ),
-			array( 'name' => 'cf_youtube',          'type' => 'acf',      'sanitize' => 'url' ),
-			array( 'name' => 'cf_instagram',        'type' => 'acf',      'sanitize' => 'url' ),
-			array( 'name' => 'vk',                  'type' => 'acf',      'sanitize' => 'url' ),
-		);
+		return ECFI_CFW_Field_Registry::get_fields();
 	}
 
 	/**

@@ -504,34 +504,15 @@ class ECFI_CFW_Public {
 	}
 
 	/**
-	 * Returns the canonical list of fields collaborators may propose changes for.
+	 * Returns the canonical list of fields collaborators may propose changes
+	 * for. Sourced from the shared field registry (also used by Table View)
+	 * — see ECFI_CFW_Field_Registry. Deliberately excludes Organisation
+	 * Type — collaborators cannot edit it on an existing foundation.
 	 *
 	 * @return array<array{name:string,type:string,sanitize:string}>
 	 */
 	private static function get_editable_fields(): array {
-		return array(
-			// Section 1: Basic Information
-			array( 'name' => 'cf_official_name',    'type' => 'acf',      'sanitize' => 'text' ),
-			array( 'name' => 'cf_name_in_english',  'type' => 'acf',      'sanitize' => 'text' ),
-			array( 'name' => 'year_of_foundation',  'type' => 'acf',      'sanitize' => 'year' ),
-			array( 'name' => 'organisation-type',   'type' => 'taxonomy', 'sanitize' => 'key' ),
-			array( 'name' => 'organisation-status', 'type' => 'taxonomy', 'sanitize' => 'key' ),
-			// Section 2: Location
-			array( 'name' => 'cf_street_address',   'type' => 'acf',      'sanitize' => 'text' ),
-			array( 'name' => 'cf_address_extra',    'type' => 'acf',      'sanitize' => 'text' ),
-			array( 'name' => 'cf_postal_code',      'type' => 'acf',      'sanitize' => 'text' ),
-			array( 'name' => 'cf_city',             'type' => 'acf',      'sanitize' => 'text' ),
-			// Section 3: Contact & Web
-			array( 'name' => 'contact_email',       'type' => 'acf',      'sanitize' => 'email' ),
-			array( 'name' => 'cf_website',          'type' => 'acf',      'sanitize' => 'url' ),
-			// Section 4: Social Media
-			array( 'name' => 'cf_facebook',         'type' => 'acf',      'sanitize' => 'url' ),
-			array( 'name' => 'cf_linkedin',         'type' => 'acf',      'sanitize' => 'url' ),
-			array( 'name' => 'cf_x',                'type' => 'acf',      'sanitize' => 'url' ),
-			array( 'name' => 'cf_youtube',          'type' => 'acf',      'sanitize' => 'url' ),
-			array( 'name' => 'cf_instagram',        'type' => 'acf',      'sanitize' => 'url' ),
-			array( 'name' => 'vk',                  'type' => 'acf',      'sanitize' => 'url' ),
-		);
+		return ECFI_CFW_Field_Registry::get_fields();
 	}
 
 	/**

@@ -45,6 +45,7 @@ require_once ECFI_CF_WORKFLOW_DIR . 'admin/class-ecfi-cfw-custom-fields-page.php
 require_once ECFI_CF_WORKFLOW_DIR . 'admin/class-ecfi-cfw-custom-fields-list-table.php';
 require_once ECFI_CF_WORKFLOW_DIR . 'admin/class-ecfi-cfw-assignment-ajax.php';
 require_once ECFI_CF_WORKFLOW_DIR . 'includes/class-ecfi-cfw-pending-changes.php';
+require_once ECFI_CF_WORKFLOW_DIR . 'includes/class-ecfi-cfw-field-registry.php';
 require_once ECFI_CF_WORKFLOW_DIR . 'public/class-ecfi-cfw-table-controller.php';
 require_once ECFI_CF_WORKFLOW_DIR . 'public/class-ecfi-cfw-public.php';
 

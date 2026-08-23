@@ -20,24 +20,15 @@ $form_action      = esc_url(
 	home_url( '/' ) . '?ecfi_token=' . rawurlencode( $token ) . '&ecfi_foundation=' . $foundation_id
 );
 
-// ── Load current ACF values ───────────────────────────────────────────────────
-$acf = array(
-	'cf_official_name'   => (string) get_field( 'cf_official_name',   $foundation_id ),
-	'cf_name_in_english' => (string) get_field( 'cf_name_in_english', $foundation_id ),
-	'year_of_foundation' => (string) get_field( 'year_of_foundation', $foundation_id ),
-	'cf_street_address'  => (string) get_field( 'cf_street_address',  $foundation_id ),
-	'cf_address_extra'   => (string) get_field( 'cf_address_extra',   $foundation_id ),
-	'cf_postal_code'     => (string) get_field( 'cf_postal_code',     $foundation_id ),
-	'cf_city'            => (string) get_field( 'cf_city',            $foundation_id ),
-	'contact_email'      => (string) get_field( 'contact_email',      $foundation_id ),
-	'cf_website'         => (string) get_field( 'cf_website',         $foundation_id ),
-	'cf_facebook'        => (string) get_field( 'cf_facebook',        $foundation_id ),
-	'cf_linkedin'        => (string) get_field( 'cf_linkedin',        $foundation_id ),
-	'cf_x'               => (string) get_field( 'cf_x',              $foundation_id ),
-	'cf_youtube'         => (string) get_field( 'cf_youtube',         $foundation_id ),
-	'cf_instagram'       => (string) get_field( 'cf_instagram',       $foundation_id ),
-	'vk'                 => (string) get_field( 'vk',                 $foundation_id ),
-);
+// ── Load current field values from the shared registry ───────────────────────
+$registry_fields = ECFI_CFW_Field_Registry::get_fields();
+
+$acf = array();
+foreach ( $registry_fields as $field ) {
+	if ( 'acf' === $field['type'] ) {
+		$acf[ $field['name'] ] = (string) get_field( $field['name'], $foundation_id );
+	}
+}
 
 // ── Load taxonomy values ──────────────────────────────────────────────────────
 $org_type_terms   = wp_get_object_terms( $foundation_id, 'organisation-type',   array( 'fields' => 'slugs' ) );
@@ -332,41 +323,45 @@ $org_status_all = get_terms( array( 'taxonomy' => 'organisation-status', 'hide_e
 		};
 		?>
 
-		<!-- ── Section 1: Basic Information ── -->
-		<section class="ecfi-form-section">
-			<h2 class="ecfi-section-heading"><?php esc_html_e( 'Basic Information', 'ecfi-cf-workflow' ); ?></h2>
-			<?php $render_field( 'cf_official_name',   __( 'Official Name',        'ecfi-cf-workflow' ), $acf['cf_official_name'] ); ?>
-			<?php $render_field( 'cf_name_in_english', __( 'Name in English',      'ecfi-cf-workflow' ), $acf['cf_name_in_english'] ); ?>
-			<?php $render_field( 'year_of_foundation', __( 'Year of Foundation',   'ecfi-cf-workflow' ), $acf['year_of_foundation'] ); ?>
-			<?php $render_select( 'organisation-status', __( 'Organisation Status', 'ecfi-cf-workflow' ), $org_status_current, $org_status_all ); ?>
-		</section>
+		<?php
+		// HTML input type is derived from each field's sanitize type, not
+		// stored separately — reproduces today's rendering exactly (e.g.
+		// year_of_foundation stays a plain text input despite sanitize:'year').
+		$html_input_type = static function ( string $sanitize ): string {
+			return in_array( $sanitize, array( 'email', 'url' ), true ) ? $sanitize : 'text';
+		};
 
-		<!-- ── Section 2: Location ── -->
-		<section class="ecfi-form-section">
-			<h2 class="ecfi-section-heading"><?php esc_html_e( 'Location', 'ecfi-cf-workflow' ); ?></h2>
-			<?php $render_field( 'cf_street_address', __( 'Street Address',  'ecfi-cf-workflow' ), $acf['cf_street_address'] ); ?>
-			<?php $render_field( 'cf_address_extra',  __( 'Address (Extra)', 'ecfi-cf-workflow' ), $acf['cf_address_extra'] ); ?>
-			<?php $render_field( 'cf_postal_code',    __( 'Postal Code',     'ecfi-cf-workflow' ), $acf['cf_postal_code'] ); ?>
-			<?php $render_field( 'cf_city',           __( 'City',            'ecfi-cf-workflow' ), $acf['cf_city'] ); ?>
-		</section>
+		// organisation-status is the only taxonomy field left in scope — its
+		// current value + full term list are preloaded above (not registry-
+		// driven; a set of one taxonomy field isn't worth generalizing for).
+		$taxonomy_data = array(
+			'organisation-status' => array( 'current' => $org_status_current, 'terms' => $org_status_all ),
+		);
 
-		<!-- ── Section 3: Contact & Web ── -->
-		<section class="ecfi-form-section">
-			<h2 class="ecfi-section-heading"><?php esc_html_e( 'Contact & Web', 'ecfi-cf-workflow' ); ?></h2>
-			<?php $render_field( 'contact_email', __( 'Official contact email', 'ecfi-cf-workflow' ), $acf['contact_email'], 'email' ); ?>
-			<?php $render_field( 'cf_website',    __( 'Website',       'ecfi-cf-workflow' ), $acf['cf_website'],    'url' ); ?>
-		</section>
+		foreach ( array( 'Basic Information', 'Location', 'Contact & Web', 'Social Media' ) as $section ) :
+			?>
+			<section class="ecfi-form-section">
+				<h2 class="ecfi-section-heading"><?php echo esc_html( $section ); ?></h2>
+				<?php
+				foreach ( $registry_fields as $field ) :
+					if ( $field['section'] !== $section ) {
+						continue;
+					}
 
-		<!-- ── Section 4: Social Media ── -->
-		<section class="ecfi-form-section">
-			<h2 class="ecfi-section-heading"><?php esc_html_e( 'Social Media', 'ecfi-cf-workflow' ); ?></h2>
-			<?php $render_field( 'cf_facebook',  __( 'Facebook',   'ecfi-cf-workflow' ), $acf['cf_facebook'],  'url' ); ?>
-			<?php $render_field( 'cf_linkedin',  __( 'LinkedIn',   'ecfi-cf-workflow' ), $acf['cf_linkedin'],  'url' ); ?>
-			<?php $render_field( 'cf_x',         __( 'X (Twitter)', 'ecfi-cf-workflow' ), $acf['cf_x'],        'url' ); ?>
-			<?php $render_field( 'cf_youtube',   __( 'YouTube',    'ecfi-cf-workflow' ), $acf['cf_youtube'],   'url' ); ?>
-			<?php $render_field( 'cf_instagram', __( 'Instagram',  'ecfi-cf-workflow' ), $acf['cf_instagram'], 'url' ); ?>
-			<?php $render_field( 'vk',           __( 'VK',         'ecfi-cf-workflow' ), $acf['vk'],           'url' ); ?>
-		</section>
+					$label = __( $field['label'], 'ecfi-cf-workflow' ); // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText
+
+					if ( 'taxonomy' === $field['type'] ) :
+						$tax = $taxonomy_data[ $field['name'] ];
+						$render_select( $field['name'], $label, $tax['current'], $tax['terms'] );
+					else :
+						$render_field( $field['name'], $label, $acf[ $field['name'] ], $html_input_type( $field['sanitize'] ) );
+					endif;
+				endforeach;
+				?>
+			</section>
+			<?php
+		endforeach;
+		?>
 
 		<div class="ecfi-submit-area">
 			<button type="submit" class="ecfi-submit-btn">
