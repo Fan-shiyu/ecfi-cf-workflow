@@ -47,7 +47,7 @@ class ECFI_CFW_Assignment_Ajax {
 	public static function handle_ecfi_cfw_search_foundations(): void {
 		self::verify_request();
 
-		$query           = sanitize_text_field( $_GET['query'] ?? '' );
+		$query           = sanitize_text_field( wp_unslash( $_GET['query'] ?? '' ) );
 		$collaborator_id = absint( $_GET['collaborator_id'] ?? 0 );
 
 		if ( strlen( $query ) < 2 ) {

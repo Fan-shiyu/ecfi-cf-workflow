@@ -215,7 +215,7 @@ class ECFI_CFW_Public {
 
 			// Submitted (new) value.
 			$new_value = self::sanitize_field(
-				(string) ( $_POST[ $field_name ] ?? '' ), // phpcs:ignore WordPress.Security.NonceVerification.Missing
+				wp_unslash( (string) ( $_POST[ $field_name ] ?? '' ) ), // phpcs:ignore WordPress.Security.NonceVerification.Missing
 				$field['sanitize']
 			);
 
@@ -362,7 +362,7 @@ class ECFI_CFW_Public {
 			$this->render_error( __( 'Security check failed. Please go back and try again.', 'ecfi-cf-workflow' ) );
 		}
 
-		$official_name    = sanitize_text_field( $_POST['cf_official_name'] ?? '' ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$official_name    = sanitize_text_field( wp_unslash( $_POST['cf_official_name'] ?? '' ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
 		$country_taxonomy = ECFI_CFW_Assignment::country_taxonomy();
 		$country_slug     = sanitize_key( $_POST[ $country_taxonomy ] ?? '' ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
 		$org_type_slug    = sanitize_key( $_POST['organisation-type'] ?? '' ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
@@ -405,7 +405,7 @@ class ECFI_CFW_Public {
 		foreach ( self::get_new_foundation_fields() as $field ) {
 			$field_name = '__country__' === $field['name'] ? $country_taxonomy : $field['name'];
 
-			$raw_value = (string) ( $_POST[ $field_name ] ?? '' ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+			$raw_value = wp_unslash( (string) ( $_POST[ $field_name ] ?? '' ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
 			$new_value = self::sanitize_field( $raw_value, $field['sanitize'] );
 
 			if ( '' === $new_value ) {

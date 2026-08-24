@@ -29,7 +29,7 @@ class ECFI_CFW_Audit_Log_Page {
 			wp_die( esc_html__( 'You do not have permission to access this page.', 'ecfi-cf-workflow' ) );
 		}
 
-		$action_filter       = sanitize_text_field( $_GET['action_filter'] ?? '' );
+		$action_filter       = sanitize_text_field( wp_unslash( $_GET['action_filter'] ?? '' ) );
 		// wp_unslash only — sanitize_text_field() runs wp_check_invalid_utf8()
 		// which can corrupt valid multibyte characters (ç, ë, ă, ș …).
 		// The value is safely handled by $wpdb->esc_like() + prepare() downstream.
