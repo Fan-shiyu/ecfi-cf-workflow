@@ -87,7 +87,7 @@ class ECFI_CFW_Custom_Fields_Page {
 		check_admin_referer( 'ecfi_cfw_custom_field_form' );
 
 		$id    = absint( $_POST['field_id'] ?? 0 );
-		$label = sanitize_text_field( $_POST['label'] ?? '' );
+		$label = sanitize_text_field( wp_unslash( $_POST['label'] ?? '' ) );
 
 		if ( '' === $label ) {
 			wp_redirect( add_query_arg( 'ecfi_error', 'validation', $this->list_url() ) );
@@ -303,6 +303,7 @@ class ECFI_CFW_Custom_Fields_Page {
 	 * @return string[]
 	 */
 	private function parse_options( string $raw ): array {
+		$raw   = wp_unslash( $raw );
 		$lines = array_map( 'sanitize_text_field', array_map( 'trim', explode( "\n", $raw ) ) );
 		$lines = array_filter( $lines, static fn( $line ) => '' !== $line );
 

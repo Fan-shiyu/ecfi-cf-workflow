@@ -3,7 +3,7 @@
  * Plugin Name: ECFI CF Workflow
  * Plugin URI:  https://github.com/felicityfan/ecfi-cf-workflow
  * Description: Collaborative data update workflow for the ECFI Atlas community foundation directory.
- * Version:     0.1.0
+ * Version:     0.2.0
  * Author:      Fan Shiyu
  * Author URI:  https://github.com/felicityfan
  * License:     MIT
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Plugin constants.
-define( 'ECFI_CF_WORKFLOW_VERSION', '0.1.0' );
+define( 'ECFI_CF_WORKFLOW_VERSION', '0.2.0' );
 define( 'ECFI_CF_WORKFLOW_DIR', plugin_dir_path( __FILE__ ) );
 define( 'ECFI_CF_WORKFLOW_URL', plugin_dir_url( __FILE__ ) );
 
