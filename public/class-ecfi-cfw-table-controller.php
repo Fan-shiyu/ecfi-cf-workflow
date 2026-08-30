@@ -138,12 +138,22 @@ class ECFI_CFW_Table_Controller {
 		// Current ACF values.
 		$acf_data = get_fields( $foundation_id ) ?: array();
 
-		// Current taxonomy terms for the editable taxonomies.
+		// Current taxonomy terms for the editable taxonomies — one call per
+		// taxonomy (not one combined call) so a single missing/misconfigured
+		// taxonomy only leaves its own value blank, not both.
 		$tax_slugs  = array( 'organisation-type', 'organisation-status' );
-		$all_terms  = wp_get_object_terms( $foundation_id, $tax_slugs, array( 'fields' => 'all' ) );
 		$curr_terms = array();
-		if ( ! is_wp_error( $all_terms ) ) {
-			foreach ( $all_terms as $term ) {
+		foreach ( $tax_slugs as $tax_slug ) {
+			if ( ! taxonomy_exists( $tax_slug ) ) {
+				continue;
+			}
+
+			$terms = wp_get_object_terms( $foundation_id, $tax_slug, array( 'fields' => 'all' ) );
+			if ( is_wp_error( $terms ) ) {
+				continue;
+			}
+
+			foreach ( $terms as $term ) {
 				if ( ! isset( $curr_terms[ $term->taxonomy ] ) ) {
 					$curr_terms[ $term->taxonomy ] = $term->slug;
 				}
@@ -495,8 +505,10 @@ class ECFI_CFW_Table_Controller {
 	/**
 	 * Returns one row's data array keyed by foundation_id for each given ID.
 	 *
-	 * Three taxonomies are resolved in a single wp_get_object_terms() call;
-	 * ACF fields still require one get_fields() call per foundation.
+	 * Three taxonomies are each resolved in their own wp_get_object_terms()
+	 * call (not one combined call — a single missing/misconfigured taxonomy
+	 * would otherwise blank all three); ACF fields still require one
+	 * get_fields() call per foundation.
 	 *
 	 * @param int[] $foundation_ids
 	 * @return array<int, array>
@@ -526,18 +538,28 @@ class ECFI_CFW_Table_Controller {
 			$acf[ $id ] = get_fields( $id ) ?: array();
 		}
 
-		// 3. Taxonomy terms — one wp_get_object_terms() call for all three taxonomies.
+		// 3. Taxonomy terms — one wp_get_object_terms() call per taxonomy (not
+		// one combined call across all three) so a single missing/misconfigured
+		// taxonomy only leaves its own values blank, not the other two.
 		$taxonomies = array( 'organisation-type', 'organisation-status', $country_tax );
-		$all_terms  = wp_get_object_terms( $foundation_ids, $taxonomies, array( 'fields' => 'all_with_object_id' ) );
 		$term_data  = array();
-		if ( ! is_wp_error( $all_terms ) ) {
-			foreach ( $all_terms as $term ) {
+		foreach ( $taxonomies as $taxonomy ) {
+			if ( ! taxonomy_exists( $taxonomy ) ) {
+				continue;
+			}
+
+			$terms = wp_get_object_terms( $foundation_ids, $taxonomy, array( 'fields' => 'all_with_object_id' ) );
+			if ( is_wp_error( $terms ) ) {
+				continue;
+			}
+
+			foreach ( $terms as $term ) {
 				$oid = (int) $term->object_id;
-				if ( ! isset( $term_data[ $oid ][ $term->taxonomy ] ) ) {
+				if ( ! isset( $term_data[ $oid ][ $taxonomy ] ) ) {
 					// Country is a read-only text cell with no client-side slug-to-name
 					// lookup (unlike organisation-type/-status, which render as <select>
 					// elements whose value IS the slug) — store its display name instead.
-					$term_data[ $oid ][ $term->taxonomy ] = ( $country_tax === $term->taxonomy ) ? $term->name : $term->slug;
+					$term_data[ $oid ][ $taxonomy ] = ( $country_tax === $taxonomy ) ? $term->name : $term->slug;
 				}
 			}
 		}
