@@ -3,7 +3,7 @@
  * Plugin Name: ECFI CF Workflow
  * Plugin URI:  https://github.com/felicityfan/ecfi-cf-workflow
  * Description: Collaborative data update workflow for the ECFI Atlas community foundation directory.
- * Version:     0.2.0
+ * Version:     0.2.1
  * Author:      Fan Shiyu
  * Author URI:  https://github.com/felicityfan
  * License:     MIT
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Plugin constants.
-define( 'ECFI_CF_WORKFLOW_VERSION', '0.2.0' );
+define( 'ECFI_CF_WORKFLOW_VERSION', '0.2.1' );
 define( 'ECFI_CF_WORKFLOW_DIR', plugin_dir_path( __FILE__ ) );
 define( 'ECFI_CF_WORKFLOW_URL', plugin_dir_url( __FILE__ ) );
 
@@ -33,6 +33,7 @@ require_once ECFI_CF_WORKFLOW_DIR . 'includes/class-ecfi-cfw-invitation-email.ph
 require_once ECFI_CF_WORKFLOW_DIR . 'includes/class-ecfi-cfw-assignment.php';
 require_once ECFI_CF_WORKFLOW_DIR . 'includes/class-ecfi-cfw-custom-field.php';
 require_once ECFI_CF_WORKFLOW_DIR . 'includes/class-ecfi-cfw-custom-field-value.php';
+require_once ECFI_CF_WORKFLOW_DIR . 'includes/class-ecfi-cfw-taxonomy-setup.php';
 require_once ECFI_CF_WORKFLOW_DIR . 'admin/class-ecfi-cfw-admin.php';
 require_once ECFI_CF_WORKFLOW_DIR . 'admin/class-ecfi-cfw-review-page.php';
 require_once ECFI_CF_WORKFLOW_DIR . 'admin/class-ecfi-cfw-audit-log-page.php';
@@ -88,3 +89,9 @@ add_action(
 		new ECFI_CFW_Public();
 	}
 );
+
+// Priority 20 so this runs after ACF's own taxonomy registration on 'init'
+// (same timing already proven by tools/rename-organisation-*-terms.php) —
+// taxonomy_exists() must reflect ACF's registration, when it exists, before
+// this decides whether to register organisation-type itself.
+add_action( 'init', array( 'ECFI_CFW_Taxonomy_Setup', 'maybe_register_and_seed' ), 20 );

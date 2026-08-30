@@ -162,7 +162,10 @@ class ECFI_CFW_Export {
 	 * Writes the Community Foundations sheet. Column order matches Kamil's
 	 * reference Excel exactly. Country/CountryISO2/Status/Type/Visibility are
 	 * taxonomy-backed (not ACF fields) — resolved via one batched
-	 * wp_get_object_terms() call across all post IDs, not per-post lookups.
+	 * wp_get_object_terms() call per taxonomy (not per-post lookups, and not
+	 * one combined call across all taxonomies — WordPress fails a combined
+	 * call entirely if even one taxonomy is invalid, which would otherwise
+	 * silently blank unrelated columns too).
 	 * "Comments ECFI" has no WordPress equivalent (verified — no matching
 	 * field/meta exists anywhere) and is always left blank, not fabricated.
 	 *
@@ -221,19 +224,29 @@ class ECFI_CFW_Export {
 		$country_tax = ECFI_CFW_Assignment::country_taxonomy();
 		$taxonomies  = array( 'organisation-status', 'organisation-type', 'organisation-visibility', $country_tax );
 
-		// One call resolves all 4 taxonomies for every post — not one lookup per
-		// post per taxonomy (985 posts × 4 taxonomies would otherwise be ~4,000
-		// separate queries).
+		// One call per taxonomy (not one combined call across all 4) — still
+		// one query per taxonomy for every post, not one lookup per post per
+		// taxonomy (985 posts × 4 taxonomies would otherwise be ~4,000
+		// separate queries), but a single missing/misconfigured taxonomy now
+		// only blanks its own column instead of failing the whole batch.
 		$term_names       = array(); // [post_id][taxonomy] => term name.
 		$country_term_ids = array(); // [post_id] => country term_id (for the ISO2 lookup below).
 
-		$all_terms = wp_get_object_terms( $post_ids, $taxonomies, array( 'fields' => 'all_with_object_id' ) );
-		if ( ! is_wp_error( $all_terms ) ) {
-			foreach ( $all_terms as $term ) {
+		foreach ( $taxonomies as $taxonomy ) {
+			if ( ! taxonomy_exists( $taxonomy ) ) {
+				continue;
+			}
+
+			$terms = wp_get_object_terms( $post_ids, $taxonomy, array( 'fields' => 'all_with_object_id' ) );
+			if ( is_wp_error( $terms ) ) {
+				continue;
+			}
+
+			foreach ( $terms as $term ) {
 				$oid = (int) $term->object_id;
-				if ( ! isset( $term_names[ $oid ][ $term->taxonomy ] ) ) {
-					$term_names[ $oid ][ $term->taxonomy ] = $term->name;
-					if ( $country_tax === $term->taxonomy ) {
+				if ( ! isset( $term_names[ $oid ][ $taxonomy ] ) ) {
+					$term_names[ $oid ][ $taxonomy ] = $term->name;
+					if ( $country_tax === $taxonomy ) {
 						$country_term_ids[ $oid ] = (int) $term->term_id;
 					}
 				}
